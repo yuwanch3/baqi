@@ -1,9 +1,7 @@
 import { AsyncStorage } from 'react-native';
-import * as Keychain from 'react-native-keychain';
 
 const API_URL = 'https://baqi-api-pwa.jannahku.com/v1';
-const KEYCHAIN_SERVICE = 'com.baqi.central.session';
-const CENTRAL_SESSION_MARKER = 'central_session_present';
+let volatileSession = null;
 let refreshPromise = null;
 
 export class CentralApiError extends Error {
@@ -47,34 +45,17 @@ const execute = async (path, options = {}, accessToken = '') => {
 };
 
 export const saveCentralSession = async session => {
-  await Keychain.setGenericPassword('baqi-session', JSON.stringify(session), {
-    service: KEYCHAIN_SERVICE,
-    accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-  });
-  await AsyncStorage.setItem(CENTRAL_SESSION_MARKER, '1');
+  volatileSession = session;
 };
 
-export const hasCentralSession = async () => (
-  (await AsyncStorage.getItem(CENTRAL_SESSION_MARKER)) === '1'
-);
+export const hasCentralSession = async () => volatileSession !== null;
 
 export const readCentralSession = async () => {
-  const credentials = await Keychain.getGenericPassword({ service: KEYCHAIN_SERVICE });
-  if (!credentials) return null;
-  try {
-    return JSON.parse(credentials.password);
-  } catch (error) {
-    await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
-    return null;
-  }
+  return volatileSession;
 };
 
 export const clearCentralSession = async () => {
-  try {
-    await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
-  } finally {
-    await AsyncStorage.removeItem(CENTRAL_SESSION_MARKER);
-  }
+  volatileSession = null;
 };
 
 const refreshSession = async session => {
