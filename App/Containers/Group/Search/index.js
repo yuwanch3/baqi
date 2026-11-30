@@ -22,6 +22,7 @@ import { svr } from '../../../Configs/apikey';
 import axios from 'axios';
 import { sha1 } from 'react-native-sha1';
 import { useTranslation } from 'react-i18next';
+import { centralGroups } from '../../../Configs/centralApi';
 
 const Searchgrup = (props) => {
   const { t }   = useTranslation();
@@ -100,35 +101,22 @@ const Searchgrup = (props) => {
     )
   }
 
-  const loadGrup = (key) =>{
+  const loadGrup = async (key) =>{
     refresh()
     setState(state => ({...state, loading: true }))
-    axios.get(svr.url+'grup/searchgrup/'+key+'/'+svr.api)
-    .then(result =>{
-        if(result.data.status==200){
-          //console.log('New  => '+ JSON.stringify(result.data) )
-          let data = result.data.data.map(doc => {
+    try {
+          const result = await centralGroups.list('all',key);
+          const available = (result.data || []).filter(doc => !doc.is_member);
+          let data = available.map(doc => {
               return {
-                total: result.data.total,
-                value: doc
+                total: available.length,
+                value: {...doc, descrip:doc.description}
               }
            })
-
-          setState(state => ({...state, loading: false, arrayData: data, total: data[0].total}))
-          setState(state => ({...state, loading: false }))
-          setState(state => ({...state, datafix: data, thisdata:true }))
-
-        }else if(result.data.status==404){
-          // asfaalert("Data tidak ditemukan!");
-          setState(state => ({...state, loading: false,thisdata:false}))
-        }else if(result.data.status==500){
-          showAlertone(err_500);
-          setState(state => ({...state, loading: false }))
-        }
-    }).catch(err =>{
-      //alert('Tidak dapat memuat data!'+err)
+          setState(state => ({...state, loading:false, arrayData:data, total:data.length, datafix:data, thisdata:data.length>0}))
+    } catch (err) {
       setState(state => ({...state, loading: false, thisdata:false   }))
-    })
+    }
   }
 
   const refresh = () =>{
@@ -182,13 +170,11 @@ const Searchgrup = (props) => {
   }
 
   const Shaone = (pass) =>{
-    sha1(pass).then( hash => {
-      setState(state => ({...state, password: hash }));
-    })
+    setState(state => ({...state, password: pass }));
 
   }
 
-  const JoinGroup= ()=>{
+  const JoinGroup= async ()=>{
     const data = {
       uid: state.uid,
       gid: state.gid,
@@ -196,29 +182,14 @@ const Searchgrup = (props) => {
     }
 
     setState(state => ({...state, loading: true }))
-      axios.post(svr.url+'grup/join/'+state.uid+'/'+svr.api+'/', data)
-      .then(result =>{
-        //console.log('--------> '+ JSON.stringify(result));
-          if(result.data.status==201){
+      try {
+            await centralGroups.join(state.gid,state.password)
             setState(state => ({...state, loading: false }))
             showAlert(grup_201join)
-          }else if(result.data.status==500){
-            showAlertone(err_500V2)
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==404){
-            showAlertone(err_404V2Grup)
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==409){
-            showAlertone(grup_409join)
-            setState(state => ({...state, loading: false }))
-          }
-      }).catch(err =>{
-        //console.log(err)
-        showAlertone(err_data)
+      } catch (err) {
+        showAlertone(err && err.code==='GROUP_PASSWORD_INVALID' ? err_404V2Grup : (err && err.code==='GROUP_ALREADY_JOINED' ? grup_409join : err_data))
         setState(state => ({...state, loading: false }))
-      })
+      }
   }
 
   const selectjoinGrup= (array) => {

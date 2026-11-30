@@ -6,7 +6,6 @@ import Login from '../Containers/Login'
 import Register from '../Containers/Register'
 import Home from '../Containers/Home'
 import Users from '../Containers/Home/User'
-import Cb from '../Containers/cb'
 import UnderstandQuran from '../Containers/UnderstandQuran'
 import Petrofisika from '../Containers/Petrofisika'
 import PetroLevel from '../Containers/PetroLevel'
@@ -44,7 +43,6 @@ const AppNavigator = createStackNavigator(
     Login: { screen: Login },
     Register: { screen: Register },
     Home: { screen: Home },
-    Cb: { screen: Cb },
     ForgotPassword: { screen: ForgotPassword },
     UnderstandQuran: { screen: UnderstandQuran },
     Petrofisika: { screen: Petrofisika },

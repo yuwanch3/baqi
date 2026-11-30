@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import NavigatorService from '@NavigatorService';
 import { svr } from '../../Configs/apikey';
 import axios from 'axios';
+import { loadCentralProfile, clearCentralSession } from '../../Configs/centralApi';
 
 
 const SplashScreen = () => {
@@ -54,18 +55,15 @@ const SplashScreen = () => {
   }
 
   const setTimer=()=>{
-    setTimeout(function(){
-      AsyncStorage.getItem('users').then(response => {
-        console.log('response', response);
-        //cek data null / tidak
-        if(response == null) {
-          NavigatorService.reset('Login')
-        } else {
-          NavigatorService.reset('Home')
-        }
-      }).catch(err => {
-        console.log('err', err)
-      })
+    setTimeout(async function(){
+      try {
+        await loadCentralProfile();
+        NavigatorService.reset('Home')
+      } catch (err) {
+        await clearCentralSession().catch(() => null);
+        await AsyncStorage.multiRemove(['users','uid','login']);
+        NavigatorService.reset('Login')
+      }
     }, 1000);
   }
 

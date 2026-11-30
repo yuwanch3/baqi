@@ -26,6 +26,7 @@ import Svg, { G, Circle } from "react-native-svg";
 var deviceWidth = Dimensions.get('window').width;
 import LinearGradient from 'react-native-linear-gradient';
 import { useTranslation } from 'react-i18next';
+import { centralProgress } from '../../../Configs/centralApi';
 
 const Prosses = (props) => {
   //setState
@@ -177,23 +178,20 @@ const Prosses = (props) => {
 
   const getKalkulasi = (id) => {
     setState(state => ({...state, loading: true }))
-    axios.get(svr.url+'progress/'+id+'/'+svr.api)
+    centralProgress.overview(lang === 'en' ? 'en' : 'id')
     .then(result =>{
-        if(result.data.status==200){
-
+        if(result && result.data){
           let datas = {
-             total : result.data.value.total,
-             done : result.data.value.done
+             total : result.data.summary.total,
+             done : result.data.summary.done
           }
           setMax(datas.total)
           AsyncStorage.setItem('percent', JSON.stringify(datas));
-          setState(state => ({...state, loading: false }))
-          getLastest()
-        }else if(result.data.status==500){
-          alert(err_500);
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==404){
-
+          const recent = (result.data.recent || []).map(item => ({
+            id: item.id,
+            value: {...item, information: item.title},
+          }));
+          setState(state => ({...state, lastestData: recent }))
           setState(state => ({...state, loading: false }))
         }
     }).catch(err =>{
@@ -224,22 +222,16 @@ const Prosses = (props) => {
   }
 
   const getLastest = (id) =>{
-    axios.get(svr.url+'lastest/indi/'+id+'/'+svr.api)
+    centralProgress.overview(lang === 'en' ? 'en' : 'id')
     .then(result =>{
-        if(result.data.status==200){
-          let data = result.data.value.map(doc => {
+        if(result && result.data){
+          let data = (result.data.recent || []).map(doc => {
               return {
                 id: doc.id,
-                value: doc
+                value: {...doc, information: doc.title}
               }
            })
           setState(state => ({...state, lastestData: data }))
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==404){
-
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==500){
-          alert(err_500);
           setState(state => ({...state, loading: false }))
         }
     }).catch(err =>{

@@ -22,6 +22,7 @@ import HeaderTransparent from '@HeaderTransparent'
 import Toast from 'react-native-toast-message';
 import { sha1 } from 'react-native-sha1';
 import { useTranslation } from 'react-i18next';
+import { centralGroups } from '../../../Configs/centralApi';
 const BuatGrup = (props) => {
   const { t } = useTranslation();
   let err_data  = t('common:err_data');
@@ -92,7 +93,7 @@ const BuatGrup = (props) => {
       });
     }
 
-    const createGrup = () =>{
+    const createGrup = async () =>{
       const data = {
         judul_grup: state.judul,
         desc_grup: state.deskrip,
@@ -101,13 +102,9 @@ const BuatGrup = (props) => {
       }
 
       setState(state => ({...state, loading: true }))
-        axios.post(svr.url+'grup/'+svr.api+'/', data)
-        .then(result =>{
-          console.log('--------> '+ JSON.stringify(result.data));
-            if(result.data.status==201){
-                const datas = {
-                  id: result.data.idg,
-                }
+        try {
+                const result = await centralGroups.create({title:state.judul,description:state.deskrip,password:state.password});
+                const datas = { id:result.data.group.id }
                 ToasSuccess()
                if(datas.id.length > 0) {
                    //to group saya
@@ -117,27 +114,17 @@ const BuatGrup = (props) => {
                    },5000)
                }
               setState(state => ({...state, loading: false }))
-            }else if(result.data.status==500){
-              showAlertone(err_duplikatDesk)
-              setState(state => ({...state, loading: false }))
-
-            }else if(result.data.status==405){
-
-              showAlertone(err_grpMax)
-              setState(state => ({...state, loading: false }))
-            }
-        }).catch(err =>{
-          //console.log(err)
-          showAlertone(err_data)
+        } catch (err) {
+          showAlertone(err && err.code==='GROUP_LIMIT_REACHED' ? err_grpMax : err_data)
           setState(state => ({...state, loading: false }))
-        })
+        }
     }
 
     const passlength = (pass) =>{
       const psw = pass;
+      setState(state => ({...state, password: pass }));
       if(psw.length >= 6 ){
         setState(state => ({...state, valPass: false }));
-        Shaone(pass);
 
           setDisable(false)
 

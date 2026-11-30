@@ -18,9 +18,7 @@ import { toDp } from '@percentageToDP';
 import Loader from '@Loader'
 import NavigatorService from '@NavigatorService'
 import { sha1 } from 'react-native-sha1';
-import { svr } from '../../Configs/apikey';
 import CheckBox from '@react-native-community/checkbox';
-import axios from 'axios';
 import Icon from 'react-native-vector-icons/FontAwesome';
 import { GoogleSignin,
   GoogleSigninButton,
@@ -34,6 +32,7 @@ import {
 } from 'react-native-fbsdk';
 import Toast from 'react-native-toast-message';
 import { useTranslation } from 'react-i18next';
+import { centralAuth } from '../../Configs/centralApi';
 
 const Register = (props) => {
   const { t }   = useTranslation();
@@ -176,31 +175,23 @@ const Register = (props) => {
    }
 
    setState(state => ({...state, loading: true }))
-   axios.post(svr.url+'users/'+svr.api+'/',body)
-   .then(result =>{
-       if(result.data.status==201){
-         console.log('Register : '+ JSON.stringify(result))
-         setState(state => ({...state, loading: false }))
-         ToasSuccess();
-         setTimeout(function () {
-           NavigatorService.reset('Login');
-         },5000)
-       }else{
-         showAlertone(err_reg409)
-         setState(state => ({...state, loading: false }))
-       }
-   }).catch(err =>{
-     showAlertone(err_regGagal)
+   try {
+     await centralAuth.register({...body, locale: lang === 'en' ? 'en' : 'id'});
+     ToasSuccess();
+     setTimeout(function () { NavigatorService.reset('Login'); }, 1500);
+   } catch (error) {
+     showAlertone(error && error.code === 'ACCOUNT_EXISTS' ? err_reg409 : err_regGagal);
+   } finally {
      setState(state => ({...state, loading: false }))
-   })
+   }
   }
 
   const passlength = (pass) =>{
     const psw = pass;
+    setState(state => ({...state, password: pass }));
 
-    if(psw.length >= 6 ){
+    if(psw.length >= 8 ){
       setState(state => ({...state, valPass: false }));
-      Shaone(pass);
 
     }else{
       setState(state => ({...state, valPass: true }))
@@ -249,42 +240,12 @@ const Register = (props) => {
   {/*Google Sigin*/}
   const googleLogin = async () => {
     try {
+      setState(state => ({...state, loading: true }));
       await GoogleSignin.hasPlayServices();
       const userInfo = await GoogleSignin.signIn();
-
-      const ugDatas = JSON.stringify(userInfo);
-      const newdata = JSON.parse(ugDatas);
-      state.GUser.push({userInfo});
-      //console.log('length : ', state.GUser.length)
-
-      let body = {
-         name: newdata.user.name,
-         email: newdata.user.email,
-         phone: '',
-         username: newdata.user.email,
-         picture: newdata.user.photo
-      }
-
-      let datas = [];
-        datas.push({
-          id:newdata.user.id,
-          value:[{
-            name:newdata.user.name,
-            phone:'',
-            picture:newdata.user.photo,
-            email:newdata.user.email
-          }]
-
-        })
-        //console.log('user log : '+ JSON.stringify(datas))
-        //console.log('user body : '+ JSON.stringify(body))
-      if(state.GUser.length>0){
-        //console.log('user log : '+ state.linkLogin)
-        cekGlogin(newdata.user.email, body, datas, newdata.user.id,'google')
-        // const credentialGoogle = firebase.auth.GoogleAuthProvider.credential(userInfo.idToken)
-        // return firebase.auth().signInWithCredential(credentialGoogle);
-      }
-
+      if (!userInfo.idToken) throw new Error('Google ID token is unavailable');
+      await centralAuth.loginGoogle(userInfo.idToken, lang === 'en' ? 'en' : 'id');
+      NavigatorService.reset('Home', {login: 'google'});
     } catch (error) {
       if (error.code === statusCodes.SIGN_IN_CANCELLED) {
         // user cancelled the login flow
@@ -301,6 +262,8 @@ const Register = (props) => {
         // some other error happened
         //console.log("user info 5",error)
       }
+    } finally {
+      setState(state => ({...state, loading: false }));
     }
   };
 
@@ -333,14 +296,8 @@ const Register = (props) => {
   }
 
   const onFbLogin = async () => {
-    setState(state => ({...state, linkLogin: '' }))
-   try {
-     setState(state => ({...state, linkLogin: 'facebook' }))
-     await Fbsignbutton(_responseInfoCallBack)
-   } catch (error) {
-     console.log("Error raised", error)
-   }
- }
+    showAlertone('Pendaftaran Facebook dinonaktifkan sementara selama pemindahan akun. Gunakan formulir atau Google.');
+  }
 
   const _responseInfoCallBack = async (error, result) => {
    if (error) {
@@ -394,128 +351,21 @@ const Register = (props) => {
    }
  }
 
-  const cekGlogin = (email, body, dataus, id, login) => {
-
-      const data = {email: email}
-      setState(state => ({...state, loading: true }))
-        axios.post(svr.url+'login/'+svr.api+'/', data)
-        .then(result =>{
-            if(result.data.status==200){
-                const datas = {
-                  id: result.data.value[0].id,
-                  value: result.data.value
-                }
-
-                if(datas.value.length === 0) {
-                   RegisterUserm(body,id,dataus, login);
-                } else {
-                  //save Async Storage
-
-                  console.log('datas regestred ------------>'+JSON.stringify(datas));
-                  AsyncStorage.setItem('users', JSON.stringify(datas.value))
-                  AsyncStorage.setItem('uid', datas.id)
-                  if(login=='google'){
-                     AsyncStorage.setItem('login', 'google')
-                     setTimeout(function () {
-                       NavigatorService.reset('Home',{login:'google'});
-                     }, 2000);
-
-                  }else{
-                     AsyncStorage.setItem('login', 'facebook')
-                     setTimeout(function () {
-                       NavigatorService.reset('Home',{login:'facebook'})
-                     }, 2000);
-                  }
-
-               }
-                setState(state => ({...state, loading: false }))
-
-            }else if(result.data.status==404){
-              setState(state => ({...state, loading: false }))
-              RegisterUserm(body,id,dataus,login);
-            }else if(result.data.status==500){
-              showAlertone(err_data)
-              setState(state => ({...state, loading: false }))
-            }
-        }).catch(err =>{
-          //console.log(err)
-          showAlertone(err_konek)
-          setState(state => ({...state, loading: false }))
-        })
-}
-
-  const RegisterUserm = (body,id,datas,login) => {
-      setState(state => ({...state, loading: true }))
-      axios.post(svr.url+'users/'+svr.api+'/',body)
-      .then(result =>{
-        console.log('STS=========> : '+ JSON.stringify(datas))
-          if(result.data.status==201){
-            console.log('Register =========> : '+ JSON.stringify(datas))
-            AsyncStorage.setItem('users', JSON.stringify(datas[0].value))
-            AsyncStorage.setItem('uid', result.data.trid)
-            if(login==='google'){
-              //console.log('LOGIN G=>'+state.linkLogin)
-               AsyncStorage.setItem('login', 'google')
-               NavigatorService.reset('Home',{login:'google'});
-            }else{
-              //console.log('LOGIN F=>'+state.linkLogin)
-               AsyncStorage.setItem('login', 'facebook')
-               NavigatorService.reset('Home',{login:'facebook'})
-            }
-
-            setState(state => ({...state, loading: false }))
-          }else{
-            showAlertone(err_reg409)
-            setState(state => ({...state, loading: false }))
-          }
-      }).catch(err =>{
-        showAlert(err_regGagal)
-        setState(state => ({...state, loading: false }))
-      })
-
+  const cekGlogin = () => {
+    showAlertone(err_data);
   }
 
   {/*Guest Login*/}
   const getGuest = async() =>{
-    setState(state => ({...state, linkLogin: 'guest' }))
-    console.log(svr.url+'login/guest/yes/'+svr.api+'/');
-    setState(state => ({...state, loading: true }))
-      axios.post(svr.url+'login/guest/yes/'+svr.api+'/')
-      .then(result =>{
-          console.log('GUEST'+ JSON.stringify(result.data));
-          if(result.data.status==200 || result.data.status==201){
-              const datas = {
-                id: result.data.value[0].id,
-                value: result.data.value
-              }
-              if(datas.value.length === 0) {
-                showAlertone(err_pu_salah)
-              } else {
-                  //save Async Storage
-                  AsyncStorage.setItem('users', JSON.stringify(datas.value))
-                  AsyncStorage.setItem('uid', datas.id)
-
-                  AsyncStorage.setItem('login', 'guest')
-                  setTimeout(function () {
-                    NavigatorService.reset('Home',{login:'guest'});
-                  }, 2000);
-             }
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==404){
-            showAlertone(err_user404)
-            setState(state => ({...state, loading: false }))
-          }else{
-            showAlertone(err_500V2)
-            setState(state => ({...state, loading: false }))
-          }
-      })
-
-      .catch(err =>{
-        //console.log(err)
-        showAlertone(err_data)
-        setState(state => ({...state, loading: false }))
-      })
+    setState(state => ({...state, linkLogin: 'guest', loading: true }))
+    try {
+      await centralAuth.loginGuest(lang === 'en' ? 'en' : 'id');
+      NavigatorService.reset('Home',{login:'guest'});
+    } catch (error) {
+      showAlertone(err_data);
+    } finally {
+      setState(state => ({...state, loading: false }))
+    }
   }
 
 

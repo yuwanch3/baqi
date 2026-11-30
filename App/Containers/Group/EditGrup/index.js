@@ -16,6 +16,7 @@ import { allLogo } from '@Assets';
 import { toDp } from '@percentageToDP';
 import Loader from '@Loader';
 import { svr } from '../../../Configs/apikey';
+import { centralGroups } from '../../../Configs/centralApi';
 
 const EditGrup = (props) => {
   const { t } = useTranslation();
@@ -32,26 +33,20 @@ const EditGrup = (props) => {
     }]);
   };
 
-  const submitValue = (payload, endpoint) => {
+  const submitValue = async (cleanValue) => {
     setLoading(true);
-    axios.post(svr.url+'grup/'+endpoint+'/'+params.idgrup+'/'+svr.api, payload)
-      .then(result => {
+    try {
+        if(isPassword) await centralGroups.updatePassword(params.idgrup,cleanValue);
+        else await centralGroups.updateName(params.idgrup,cleanValue);
         setLoading(false);
-        if(result.data.status === 200){
           showMessage(
             isPassword ? t('common:g_passwordBerhasil') : t('common:g_namaBerhasil'),
             () => props.navigation.goBack()
           );
-        }else if(result.data.status === 403){
-          showMessage(t('common:g_adminOnly'));
-        }else{
-          showMessage(t('common:err_update'));
-        }
-      })
-      .catch(() => {
+      } catch (error) {
         setLoading(false);
-        showMessage(t('common:err_500V2'));
-      });
+        showMessage(error && error.code === 'GROUP_ADMIN_REQUIRED' ? t('common:g_adminOnly') : t('common:err_500V2'));
+      }
   };
 
   const save = () => {
@@ -65,15 +60,7 @@ const EditGrup = (props) => {
       return;
     }
 
-    if(isPassword){
-      sha1(cleanValue).then(hash => {
-        submitValue({owner: params.owner, pass_grup: hash}, 'updatepass');
-      }).catch(() => {
-        showMessage(t('common:err_500V2'));
-      });
-    }else{
-      submitValue({owner: params.owner, judul_grup: cleanValue}, 'updatename');
-    }
+    submitValue(cleanValue);
   };
 
   return (

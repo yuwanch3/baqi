@@ -16,6 +16,7 @@ import Header from '@Header';
 import { svr } from '../../Configs/apikey';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { centralProgress } from '../../Configs/centralApi';
 
 // Satu sumber data untuk tab materi. Tab dirender dinamis dari data ini.
 const RANKING_SUBJECTS = {
@@ -79,34 +80,16 @@ const Ranking = (props) => {
       },
     }));
 
-    const category = tabKey === 'all' ? '' : '&kategori=' + tabKey;
-    const listUrl = svr.url + 'skor/?api=' + svr.api + category;
-    const myUrl = svr.url + 'skor/?api=' + svr.api + '&id=' + profile.uid + category;
-
     try {
-      const responses = await Promise.all([
-        axios.get(listUrl),
-        profile.uid
-          ? axios.get(myUrl)
-          : Promise.resolve({ data: { status: 404, value: null } }),
-      ]);
-
-      const listResponse = responses[0].data;
-      const myResponse = responses[1].data;
-
-      if (listResponse.status !== 200 && listResponse.status !== 404) {
-        throw new Error('Ranking list request failed');
-      }
-      if (myResponse.status !== 200 && myResponse.status !== 404) {
-        throw new Error('User ranking request failed');
-      }
-
-      const list = listResponse.status === 200 && Array.isArray(listResponse.value)
-        ? listResponse.value
-        : [];
-      const my = myResponse.status === 200 && myResponse.value
-        ? myResponse.value
-        : null;
+      const response = await centralProgress.ranking(tabKey);
+      const board = response && response.data ? response.data : { entries: [], me: null };
+      const list = Array.isArray(board.entries) ? board.entries.map((entry, index) => ({
+        uid: `${tabKey}-${index}-${entry.name || ''}`,
+        name: entry.name,
+        picture: entry.avatar_url,
+        skor: entry.score,
+      })) : [];
+      const my = board.me ? { skor: board.me.score, total: board.me.score, rank: board.me.rank } : null;
 
       if (!mounted.current) return;
       setCache(previous => ({

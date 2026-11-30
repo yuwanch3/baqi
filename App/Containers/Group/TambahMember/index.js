@@ -20,6 +20,7 @@ import HeaderTransparent from '@HeaderTransparent'
 import { svr } from '../../../Configs/apikey';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { centralGroups } from '../../../Configs/centralApi';
 
 const TambahMember = (props) => {
   const { t }   = useTranslation();
@@ -72,41 +73,29 @@ const TambahMember = (props) => {
     )
   }
 
-  const getUsersall = (key) =>{
+  const getUsersall = async (key) =>{
 
     setState(state => ({...state, loading: true }))
-    axios.get(svr.url+'users/search/'+key+'/'+svr.api)
-    .then(result =>{
-        if(result.data.status==200){
-          //console.log('----------------New search => '+ JSON.stringify(result.data.value.id))
-          let data = result.data.value.map(doc => {
+    try {
+          const result = await centralGroups.users(props.navigation.state.params.idgrup,key);
+          let data = (result.data || []).map(doc => {
               return {
                 id: doc.id,
-                value: doc
+                value: {...doc, picture:doc.avatar_url, email:doc.username || ''}
               }
           })
-          //console.log('New search => '+ JSON.stringify(data) )
           setSelected([]);
           setState(state => ({
             ...state,
             loading: false,
             arrayData: data,
             datafix: data,
-            thisdata: true,
+            thisdata: data.length > 0,
           }))
-
-        }else if(result.data.status==404){
-          // asfaalert("Data tidak ditemukan!");
-          setSelected([]);
-          setState(state => ({...state, loading: false, arrayData: [], datafix: [], thisdata:false}))
-        }else if(result.data.status==500){
-          showAlertone(err_500);
-          setState(state => ({...state, loading: false }))
-        }
-    }).catch(err =>{
-      //alert('Tidak dapat memuat data!'+err)
+    } catch (err) {
+      setSelected([]);
       setState(state => ({...state, loading: false, thisdata:false   }))
-    })
+    }
   }
 
   const presableMenu = (item, isSelected, OnPress) => {
@@ -154,16 +143,15 @@ const TambahMember = (props) => {
     );
   };
 
-  const addToGrup = () => {
+  const addToGrup = async () => {
     const data = {
       owner: state.uid,
       members: selected,
     }
     setState(state => ({...state, loading: true }))
-      axios.post(svr.url+'grup/addmembers/'+props.navigation.state.params.idgrup+'/'+svr.api+'/', data)
-      .then(result =>{
-          if(result.data.status==201){
-            const added = Number(result.data.added || selected.length);
+      try {
+            const result = await centralGroups.addMembers(props.navigation.state.params.idgrup,selected);
+            const added = Number(result.added || selected.length);
             const selectedIds = selected.slice();
             setSelected([]);
             setState(state => ({
@@ -173,29 +161,10 @@ const TambahMember = (props) => {
               arrayData: state.arrayData.filter(item => selectedIds.indexOf(item.id) < 0),
             }))
             showAlert(t('common:g_tambahAnggotaBerhasil', {total: added}))
-          }else if(result.data.status==500){
-            showAlertone(err_500V2)
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==404){
-            showAlertone(err_404V3Grup)
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==409){
-            showAlertone(grup_409join)
-            setState(state => ({...state, loading: false }))
-          }else if(result.data.status==403){
-            showAlertone(t('common:g_adminOnly'))
-            setState(state => ({...state, loading: false }))
-          }else{
-            showAlertone(err_data)
-            setState(state => ({...state, loading: false }))
-          }
-      }).catch(err =>{
-        //console.log(err)
-        showAlertone(err_data)
+      } catch (err) {
+        showAlertone(err && err.code === 'GROUP_ADMIN_REQUIRED' ? t('common:g_adminOnly') : err_data)
         setState(state => ({...state, loading: false }))
-      })
+      }
   }
 
   const selectjoinGrup = () => {

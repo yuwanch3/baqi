@@ -1,4 +1,4 @@
-import {Alert, Animated, Image, SafeAreaView, Text, View, Pressable,AsyncStorage} from 'react-native';
+import {Alert, Animated, Image, SafeAreaView, Text, View, Pressable,AsyncStorage,TextInput} from 'react-native';
 import React, {useState, useRef,useEffect} from 'react';
 
 import {
@@ -21,6 +21,7 @@ import axios from 'axios';
 import Loader from '@Loader'
 import ButtonVerify from '@ButtonVerify';
 import NavigatorService from '@NavigatorService'
+import { centralAuth } from '../../Configs/centralApi';
 const {Value, Text: AnimatedText} = Animated;
 
 const CELL_COUNT = 4;
@@ -87,13 +88,7 @@ const VerificationAnimate = (prop) => {
     let enterCodev = t('common:enterCodev');
 
 
-    useEffect(()=>{
-      getVerifcode()
-      //cleanup the interval on complete
-      return () => {
-        clearInterval(resendTimerInterval);
-      }
-    },[])
+    useEffect(()=> () => clearInterval(resendTimerInterval),[])
 
     const renderCell = ({index, symbol, isFocused}) => {
       const hasValue = Boolean(symbol);
@@ -163,63 +158,14 @@ const VerificationAnimate = (prop) => {
       console.log(resendTimerInterval);
     }
 
-    const getVerifcode = async() =>{
-      setState(state => ({...state, loading: true }))
-      let uid = await AsyncStorage.getItem('uid');
-      let type = prop.tipe;
-
-            if (state.timer) {
-                console.log('Tunggu sebentar');
-                setState(state => ({...state, loading: false}))
-            } else {
-                //call api
-                const body = {
-                  "uid":uid,
-                  "type":type,
-                }
-
-
-                const response = await axios.post(svr.url+'verif/'+svr.api,body);
-                if(response.data.status==200){
-                    //condition of response
-                    console.log('theminutes');
-                    setState(state => ({...state, loading: false}))
-                    triggerTimer();
-                }else{
-                    //filed to send code
-                    console.log('response.data.status ' + JSON.stringify(response.data));
-                    setState(state => ({...state, loading: false }))
-                }
-                //else condition
-            }//end timer condition
-    }
-
-    const RequestdeleAccount = async(id,type, code) =>{
+    const RequestdeleAccount = async(id,type, password) =>{
       setState(state => ({...state, loading: true }))
        try {
-          const body = {
-            "uid":id,
-            "type": type,
-            "code": code
-          }
-
-          const response = await axios.post(svr.url+'verif/'+svr.api,body);
-          if(response.data.status==200){
-              showSuccess(hapusAccSukses);
-              setState(state => ({...state, loading: false }))
-
-          }else if(response.data.status==404){
-            setState(state => ({...state, loading: false }))
-            showAlertone(codeWrong);
-
-          }else{
-              setState(state => ({...state, loading: false }))
-              showAlertone(hapusAccGagal);
-
-          }
-
+          await centralAuth.deleteAccount(password);
+          showSuccess(hapusAccSukses);
        } catch (e) {
-         console.log('Error ' + e);
+         showAlertone(e && e.code === 'CURRENT_PASSWORD_INVALID' ? codeWrong : hapusAccGagal);
+       } finally {
          setState(state => ({...state, loading: false }))
        }
     }
@@ -256,15 +202,15 @@ const VerificationAnimate = (prop) => {
       )
     }
 
-    const Verify = async(code) =>{
-      if(code==''){
-          showAlertone('Enter Code');
+    const Verify = async(password) =>{
+      if(password.length < 8){
+          showAlertone(t('common:err_sandi'));
       }else{
           let uid = await AsyncStorage.getItem('uid');
           let type = prop.tipe;
 
           if(type=='del'){
-            RequestdeleAccount(uid, type, code);
+            RequestdeleAccount(uid, type, password);
           }
       }
     }
@@ -272,39 +218,23 @@ const VerificationAnimate = (prop) => {
   return (
     <SafeAreaView style={styles.root}>
       <Loader loading={state.loading} />
-      <Text style={styles.title}>VERIFICATION</Text>
+      <Text style={styles.title}>{t('common:konfirmasi')}</Text>
       <Image style={styles.icon} source={source} />
       <Text style={styles.subTitle}>
-        {t('common:enterCodev')}
         {t('common:txt_verivNotice')}
       </Text>
 
-
-      <CodeField
-        ref={ref}
-        {...props}
+      <TextInput
         value={value}
         onChangeText={setValue}
-        cellCount={CELL_COUNT}
-        rootStyle={styles.codeFiledRoot}
-        keyboardType="number-pad"
-        textContentType="oneTimeCode"
-        renderCell={renderCell}
+        secureTextEntry={true}
+        placeholder={t('common:plc_sandi')}
+        placeholderTextColor="#777"
+        style={{width:'85%',height:50,backgroundColor:'#F2F3F3',borderRadius:6,paddingHorizontal:12,marginVertical:20}}
       />
       <Pressable style={styles.nextButton} onPress={()=> Verify(value)}>
         <Text style={styles.nextButtonText}>{t('common:btnVerify')}</Text>
       </Pressable>
-
-      <ButtonVerify
-          activeResend={activeResend}
-          resendingEmail={resendingEmail}
-          resendStatus={resendStatus}
-          timeLeft={timeLeft}
-          targetTime={targetTime}
-          resendEmail={getVerifcode}
-      />
-
-
     </SafeAreaView>
   );
 };
