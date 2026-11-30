@@ -96,109 +96,102 @@ const Prosses = (props) => {
   })
   const [uid, setUid] = useState('');
 
-  //get data
-  useEffect(() => {
+  const applyProgress = data => {
+    const summary = data && data.summary ? data.summary : {};
+    const total = Number(summary.total) || 0;
+    const done = Number(summary.done) || 0;
+    const recent = (data && data.recent ? data.recent : []).map(item => ({
+      id: item.id,
+      value: {
+        ...item,
+        information: item.title || '',
+        name: item.title || '',
+        lname: item.context || '',
+      },
+    }));
+    setMax(total);
+    setPercentage(done);
+    setState(current => ({...current, lastestData: recent}));
+    AsyncStorage.multiSet([
+      ['percent', JSON.stringify({total, done})],
+      ['central_progress_cache', JSON.stringify(data)],
+    ]).catch(() => null);
+  };
 
-    AsyncStorage.getItem('login').then(response =>{
-      console.log('login :', response);
-      setState(state => ({...state, login: response}))
-    }).catch(err =>{
-      console.log('err', err)
-    })
-    //Get data pengguna
-    AsyncStorage.getItem('users').then(response => {
-      let data    = JSON.parse(response);
-      const datas = JSON.stringify(data[0]);
-      let users   = JSON.parse(datas);
-      setState(state => ({...state,
-        name: users?.name,
-        phone: users?.phone,
-        email: users?.email,
-        photo: users?.picture
-      }))
-    }).catch(err => {
-      console.log('err', err)
-    })
-    //Get id pengguna
-    AsyncStorage.getItem('uid').then(uids =>{
-      let ids =uids;
-      setState(state => ({...state,
-        id: ids
-      }))
-    }).catch(err =>{
-      console.log('err', err)
-    })
-
-    getBanner().then(result =>{
-       setState(state => ({...state, banner: result }))
-       setState(state => ({...state, inload: false, inbmsg: false }))
-    }, error1 => {
-        setState(state => ({...state, banner: [] }))
-        setState(state => ({ ...state, inload: error1, inbmsg: true  }))
-    })
-
-    return()=>{
-      AsyncStorage.getItem('uid').then(uids =>{
-        let ids =uids;
-          getKalkulasi(ids)
-          getLastest(ids)
-      })
+  const loadProgress = async showLoader => {
+    if (showLoader) setState(current => ({...current, loading: true}));
+    try {
+      const result = await centralProgress.overview(lang === 'en' ? 'en' : 'id');
+      if (result && result.data) applyProgress(result.data);
+    } catch (error) {
+      if (showLoader) alert(err_data);
+    } finally {
+      setState(current => ({...current, loading: false}));
     }
-  },[state.id])
+  };
 
-  useEffect(()=>{
-        AsyncStorage.getItem('percent').then(data =>{
-          let news = JSON.parse(data);
-          let maxs    = news.total;
-          let percent = news.done;
-            animation(percent)
-            animatedValue.addListener((v) =>{
-              if(cirleRef?.current){
-                const maxPerc = (100 * v.value) / maxs;
-                const strokeDashoffset = circleCircumference - (circleCircumference*maxPerc) / 100;
+  // Load local data and cached progress immediately, then refresh once in the
+  // background. The previous implementation requested /progress twice.
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.multiGet(['login', 'users', 'uid', 'central_progress_cache'])
+      .then(values => {
+        if (!active) return;
+        const stored = {};
+        values.forEach(entry => {
+          stored[entry[0]] = entry[1];
+        });
+        let user = {};
+        try {
+          const users = JSON.parse(stored.users || '[]');
+          user = users[0] || {};
+        } catch (error) {}
+        setState(current => ({
+          ...current,
+          login: stored.login || '',
+          id: stored.uid || '',
+          name: user.name || '',
+          phone: user.phone || '',
+          email: user.email || '',
+          photo: user.picture || '',
+        }));
 
-                cirleRef.current.setNativeProps({
-                  strokeDashoffset,
-                });
-              }
-
-              if(inputRef?.current){
-                const maxtes = ((percent/maxs)*100);
-
-                inputRef.current.setNativeProps({
-                  text : `${Math.round(maxtes)}`+'%',
-                });
-              }
-            })
-        })
-      return () =>{
-         animatedValue.removeAllListeners();
-      }
-  },[max])
-
-  const getKalkulasi = (id) => {
-    setState(state => ({...state, loading: true }))
-    centralProgress.overview(lang === 'en' ? 'en' : 'id')
-    .then(result =>{
-        if(result && result.data){
-          let datas = {
-             total : result.data.summary.total,
-             done : result.data.summary.done
+        try {
+          const cached = JSON.parse(stored.central_progress_cache || 'null');
+          if (cached) {
+            applyProgress(cached);
           }
-          setMax(datas.total)
-          AsyncStorage.setItem('percent', JSON.stringify(datas));
-          const recent = (result.data.recent || []).map(item => ({
-            id: item.id,
-            value: {...item, information: item.title},
-          }));
-          setState(state => ({...state, lastestData: recent }))
-          setState(state => ({...state, loading: false }))
-        }
-    }).catch(err =>{
-      alert(err_data)
-      setState(state => ({...state, loading: false }))
-    })
-  }
+        } catch (error) {}
+        loadProgress(false);
+      })
+      .catch(() => loadProgress(false));
+
+    getBanner().then(result => {
+      if (active) setState(current => ({...current, banner: result, inload: false, inbmsg: false}));
+    }, error => {
+      if (active) setState(current => ({...current, banner: [], inload: error, inbmsg: true}));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    animatedValue.setValue(0);
+    animation(percentage);
+    const listener = animatedValue.addListener(v => {
+      const percent = max > 0 ? (100 * v.value) / max : 0;
+      if (cirleRef?.current) {
+        const strokeDashoffset = circleCircumference - (circleCircumference * percent) / 100;
+        cirleRef.current.setNativeProps({strokeDashoffset});
+      }
+      if (inputRef?.current) {
+        inputRef.current.setNativeProps({text: `${Math.round(percent)}%`});
+      }
+    });
+    return () => animatedValue.removeListener(listener);
+  }, [max, percentage]);
 
   const getData = () =>{
     try {
@@ -219,25 +212,6 @@ const Prosses = (props) => {
     } catch (e) {
         alert(err_data)
     }
-  }
-
-  const getLastest = (id) =>{
-    centralProgress.overview(lang === 'en' ? 'en' : 'id')
-    .then(result =>{
-        if(result && result.data){
-          let data = (result.data.recent || []).map(doc => {
-              return {
-                id: doc.id,
-                value: {...doc, information: doc.title}
-              }
-           })
-          setState(state => ({...state, lastestData: data }))
-          setState(state => ({...state, loading: false }))
-        }
-    }).catch(err =>{
-      alert(dataNull)
-      setState(state => ({...state, loading: false }))
-    })
   }
 
   const generateBackgroundColor = (index) => {
