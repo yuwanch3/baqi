@@ -36,7 +36,7 @@ jobs:
           SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
           ls "$SDK/cmdline-tools"
           yes | "$SM" --licenses > /dev/null || true
-          "$SM" "platforms;android-30" "build-tools;30.0.2" "ndk;20.1.5948944"
+          "$SM" "platforms;android-31" "build-tools;30.0.2" "ndk;20.1.5948944"
 
       # ...then switch to JDK 11, which Gradle 6.9 requires.
       - name: setup java
