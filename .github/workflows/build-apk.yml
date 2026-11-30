@@ -73,7 +73,7 @@ jobs:
               --notes "Rilis dari tag ${{ github.ref_name }}." \
               --repo "${{ github.repository }}"
           else
-            APK_OUT="baqi-dev.apk"
+            APK_OUT="baqi-dev-${GITHUB_SHA:0:7}.apk"
             cp "$APK" "$APK_OUT"
             gh release delete dev --repo "${{ github.repository }}" --yes 2>/dev/null || true
             gh release create dev "$APK_OUT" \

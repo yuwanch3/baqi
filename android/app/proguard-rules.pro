@@ -10,3 +10,9 @@
 # Add any project specific keep options here:
 -keepattributes LineNumberTable,SourceFile
 -renamesourcefileattribute SourceFile
+
+# react-native-keychain uses Facebook Conceal as its compatibility cipher.
+# Its native/JNI fields must retain their names in minified release builds.
+-keep class com.facebook.crypto.** {
+    *;
+}
