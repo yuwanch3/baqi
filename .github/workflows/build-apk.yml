@@ -54,7 +54,10 @@ jobs:
         env:
           # RN 0.65 / Metro lama masih pakai hash MD4 yang dihapus OpenSSL 3
           NODE_OPTIONS: --openssl-legacy-provider
-        run: ./gradlew assembleRelease
+        # AGP/Jetifier lama gagal memproses dependency test-only Robolectric
+        # milik react-native-keychain saat lintVital, walau dependency itu tidak
+        # masuk APK. Build release tetap menjalankan kompilasi dan packaging.
+        run: ./gradlew assembleRelease -x lintVitalRelease
 
       - name: release to github
         env:
