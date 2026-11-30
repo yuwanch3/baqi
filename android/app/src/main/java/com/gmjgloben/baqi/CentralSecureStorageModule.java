@@ -1,6 +1,7 @@
 package com.gmjgloben.baqi;
 
 import android.content.SharedPreferences;
+import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.security.crypto.EncryptedSharedPreferences;
@@ -26,6 +27,9 @@ public final class CentralSecureStorageModule extends ReactContextBaseJavaModule
   }
 
   private SharedPreferences preferences() throws Exception {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+      throw new UnsupportedOperationException("Encrypted storage requires Android 6 or newer");
+    }
     String masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC);
     return EncryptedSharedPreferences.create(
         PREFERENCES,
