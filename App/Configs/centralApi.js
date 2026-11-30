@@ -1,9 +1,9 @@
-import { AsyncStorage } from 'react-native';
-import * as Keychain from 'react-native-keychain';
+import { AsyncStorage, NativeModules } from 'react-native';
 
 const API_URL = 'https://baqi-api-pwa.jannahku.com/v1';
-const KEYCHAIN_SERVICE = 'com.baqi.central.session';
 const CENTRAL_SESSION_MARKER = 'central_session_present';
+const SecureStorage = NativeModules.CentralSecureStorage;
+let volatileSession = null;
 let refreshPromise = null;
 
 export class CentralApiError extends Error {
@@ -47,31 +47,42 @@ const execute = async (path, options = {}, accessToken = '') => {
 };
 
 export const saveCentralSession = async session => {
-  await Keychain.setGenericPassword('baqi-session', JSON.stringify(session), {
-    service: KEYCHAIN_SERVICE,
-    accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-  });
-  await AsyncStorage.setItem(CENTRAL_SESSION_MARKER, '1');
+  volatileSession = session;
+  try {
+    if (!SecureStorage || !SecureStorage.setSession) throw new Error('Secure storage is unavailable');
+    await SecureStorage.setSession(JSON.stringify(session));
+    await AsyncStorage.setItem(CENTRAL_SESSION_MARKER, '1');
+  } catch (error) {
+    // Keep the authenticated session in memory, but never persist plaintext.
+    await AsyncStorage.removeItem(CENTRAL_SESSION_MARKER);
+  }
 };
 
 export const hasCentralSession = async () => (
-  (await AsyncStorage.getItem(CENTRAL_SESSION_MARKER)) === '1'
+  volatileSession !== null || (await AsyncStorage.getItem(CENTRAL_SESSION_MARKER)) === '1'
 );
 
 export const readCentralSession = async () => {
-  const credentials = await Keychain.getGenericPassword({ service: KEYCHAIN_SERVICE });
-  if (!credentials) return null;
+  if (volatileSession) return volatileSession;
   try {
-    return JSON.parse(credentials.password);
+    if (!SecureStorage || !SecureStorage.getSession) return null;
+    const raw = await SecureStorage.getSession();
+    if (!raw) return null;
+    volatileSession = JSON.parse(raw);
+    return volatileSession;
   } catch (error) {
-    await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
+    if (SecureStorage && SecureStorage.clearSession) {
+      await SecureStorage.clearSession().catch(() => null);
+    }
+    await AsyncStorage.removeItem(CENTRAL_SESSION_MARKER);
     return null;
   }
 };
 
 export const clearCentralSession = async () => {
+  volatileSession = null;
   try {
-    await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
+    if (SecureStorage && SecureStorage.clearSession) await SecureStorage.clearSession();
   } finally {
     await AsyncStorage.removeItem(CENTRAL_SESSION_MARKER);
   }
