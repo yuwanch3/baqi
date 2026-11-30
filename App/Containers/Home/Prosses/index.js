@@ -6,7 +6,7 @@ import {
   Image,
   StatusBar,
   ImageBackground,
-  Pressable, TextInput, ScrollView, AsyncStorage,TouchableOpacity,Dimensions,
+  Pressable, ScrollView, AsyncStorage,TouchableOpacity,Dimensions,
   Linking,
   Platform,ActivityIndicator,
   Alert, Animated, BackHandler
@@ -45,7 +45,6 @@ const Prosses = (props) => {
   let nobaner = t('common:nobaner');
 
   const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-  const AnimatedInput = Animated.createAnimatedComponent(TextInput);
 
   const [percentage, setPercentage] = useState(0);
   const radius     = 40;
@@ -58,7 +57,6 @@ const Prosses = (props) => {
 
   const animatedValue = React.useRef(new Animated.Value(0)).current;
   const cirleRef = React.useRef();
-  const inputRef = React.useRef();
   const halfCircle = radius+ strokeWidth;
   const circleCircumference = 2* Math.PI * radius;
   const animation = (toValue) => {
@@ -185,9 +183,6 @@ const Prosses = (props) => {
       if (cirleRef?.current) {
         const strokeDashoffset = circleCircumference - (circleCircumference * percent) / 100;
         cirleRef.current.setNativeProps({strokeDashoffset});
-      }
-      if (inputRef?.current) {
-        inputRef.current.setNativeProps({text: `${Math.round(percent)}%`});
       }
     });
     return () => animatedValue.removeListener(listener);
@@ -347,6 +342,8 @@ const Prosses = (props) => {
     })
   }
 
+  const overallPercentage = max > 0 ? Math.round((percentage / max) * 100) : 0;
+
   return (
     <View style={styles.container}>
       <ScrollView vertical={true} showsVerticalScrollIndicator={false}>
@@ -372,8 +369,9 @@ const Prosses = (props) => {
                     <ImageBackground source={allLogo.bgprocess} resizeMode="cover" style={styles.background}>
                     </ImageBackground>
                     <View style={{height:toDp(120), justifyContent:'center', width:'50%'}}>
-                        <Text style={{fontSize:toDp(20), color:'#FFF', fontWeight:'bold'}}>{keseluruhan}</Text>
-                        <Text style={{fontSize:toDp(13), color:'#FFF', }}>{semangat}</Text>
+                         <Text style={{fontSize:toDp(20), color:'#FFF', fontWeight:'bold'}}>{keseluruhan}</Text>
+                         <Text style={{fontSize:toDp(13), color:'#FFF', }}>{semangat}</Text>
+                         <Text style={{fontSize:toDp(11), color:'#FFF', marginTop:toDp(4)}}>{percentage} / {max}</Text>
                     </View>
 
                     <View style={{height:toDp(120), justifyContent:'center',width:'40%', alignItems:'center'}}>
@@ -404,17 +402,13 @@ const Prosses = (props) => {
                                           />
                                     </G>
                               </Svg>
-                              <TextInput
-                                  ref={inputRef}
-                                  underlineColorAndroid={'transparent'}
-                                  editable={false}
-                                  defaultValue='0'
+                              <Text
                                   style={[
                                     StyleSheet.absoluteFillObject,
                                     {fontSize:radius/2, color: '#FFE925'},
-                                    {fontWeight:'900', textAlign:'center'}
+                                    {fontWeight:'900', textAlign:'center', textAlignVertical:'center'}
                                   ]}
-                              />
+                              >{overallPercentage}%</Text>
                           </View>
                     </View>
 
