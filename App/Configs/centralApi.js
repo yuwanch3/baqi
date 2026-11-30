@@ -3,6 +3,7 @@ import * as Keychain from 'react-native-keychain';
 
 const API_URL = 'https://baqi-api-pwa.jannahku.com/v1';
 const KEYCHAIN_SERVICE = 'com.baqi.central.session';
+const CENTRAL_SESSION_MARKER = 'central_session_present';
 let refreshPromise = null;
 
 export class CentralApiError extends Error {
@@ -50,7 +51,12 @@ export const saveCentralSession = async session => {
     service: KEYCHAIN_SERVICE,
     accessible: Keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   });
+  await AsyncStorage.setItem(CENTRAL_SESSION_MARKER, '1');
 };
+
+export const hasCentralSession = async () => (
+  (await AsyncStorage.getItem(CENTRAL_SESSION_MARKER)) === '1'
+);
 
 export const readCentralSession = async () => {
   const credentials = await Keychain.getGenericPassword({ service: KEYCHAIN_SERVICE });
@@ -64,7 +70,11 @@ export const readCentralSession = async () => {
 };
 
 export const clearCentralSession = async () => {
-  await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
+  try {
+    await Keychain.resetGenericPassword({ service: KEYCHAIN_SERVICE });
+  } finally {
+    await AsyncStorage.removeItem(CENTRAL_SESSION_MARKER);
+  }
 };
 
 const refreshSession = async session => {

@@ -15,6 +15,8 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 import com.horcrux.svg.SvgPackage;
 import com.oblador.vectoricons.VectorIconsPackage;
+import com.oblador.keychain.KeychainModuleBuilder;
+import com.oblador.keychain.KeychainPackage;
 
 public class MainApplication extends Application implements ReactApplication {
 
@@ -29,6 +31,15 @@ public class MainApplication extends Application implements ReactApplication {
         protected List<ReactPackage> getPackages() {
           @SuppressWarnings("UnnecessaryLocalVariable")
           List<ReactPackage> packages = new PackageList(this).getPackages();
+          // Some Android vendors initialize crypto very slowly during process
+          // startup. Replace the autolinked package with the supported lazy
+          // initialization mode so Splash can render before Keystore access.
+          for (int i = packages.size() - 1; i >= 0; i--) {
+            if (packages.get(i) instanceof KeychainPackage) {
+              packages.remove(i);
+            }
+          }
+          packages.add(new KeychainPackage(new KeychainModuleBuilder().withoutWarmUp()));
           // Packages that cannot be autolinked yet can be added manually here, for example:
           // packages.add(new MyReactNativePackage());
           new SvgPackage();
