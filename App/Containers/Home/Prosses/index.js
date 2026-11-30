@@ -331,7 +331,8 @@ const Prosses = (props) => {
           axios.get(svr.url+'banner/'+svr.api)
           .then(result =>{
               if(result.data.status==200){
-                resolve(result.data.baner)
+                const banners = Array.isArray(result.data.baner) ? result.data.baner : [];
+                resolve([...banners].reverse())
               }else{
                 reject(false)
               }

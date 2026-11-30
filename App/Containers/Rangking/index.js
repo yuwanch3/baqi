@@ -22,7 +22,7 @@ import { centralProgress } from '../../Configs/centralApi';
 const RANKING_SUBJECTS = {
   quran: { labelKey: 'kategoriQuran', color: '#378561' },
   petro: { labelKey: 'kategoriPetro', color: '#1F618D' },
-  ceor: { labelKey: 'kategoriCeor', color: '#EE6C4D' },
+  ceor: { labelKey: 'kategoriCeor', color: '#00AF90' },
   mnk: { labelKey: 'kategoriMNK', color: '#9A6700' },
   acidizing: { labelKey: 'kategoriAcidizing', color: '#7C3AED' },
 };
