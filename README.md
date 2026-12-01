@@ -129,6 +129,7 @@ Lihat riwayat lengkap di [CHANGELOG.md](./CHANGELOG.md).
 ## 📜 Changelog
 
 ### v1.0.0 — Sinkronisasi Native dan PWA
+- Memperbaiki force close halaman Kemajuan saat kartu riwayat hasil migrasi ditampilkan dengan menghapus animasi native yang dibuat berulang saat render.
 - Menyatukan akun, profil, avatar, kemajuan, ranking, hasil ujian, grup, dan resume melalui API pusat PWA.
 - Menambahkan sesi Native berbasis Bearer/refresh token dengan penyimpanan terenkripsi Android Keystore dan fallback memory-only.
 - Mempercepat halaman Kemajuan dengan satu request, cache tampilan, dan refresh di background.

@@ -182,8 +182,12 @@ const Prosses = (props) => {
   // Refresh after returning from an exam. React Navigation keeps this screen
   // mounted, so a mount-only request would continue showing stale cache.
   useEffect(() => {
+    if (!props.navigation || typeof props.navigation.addListener !== 'function') return undefined;
     const subscription = props.navigation.addListener('didFocus', () => loadProgress(false));
-    return () => subscription.remove();
+    return () => {
+      if (subscription && typeof subscription.remove === 'function') subscription.remove();
+      else if (typeof subscription === 'function') subscription();
+    };
   }, [i18n.language]);
 
   useEffect(() => {
@@ -242,7 +246,7 @@ const Prosses = (props) => {
   }
 
   const subStr= (data)=>{
-    let text   = data;
+    let text   = typeof data === 'string' ? data : String(data || '');
     let result ='';
     let newtext='';
     if(text.length > 20){
@@ -257,29 +261,13 @@ const Prosses = (props) => {
 
   const CardLastest = (item, index) =>{
     var per = 0;
-    var max = 0;
-    const progress=new Animated.Value(0);
 
     if(item.value.current==0 && item.value.total==0){
        per = 0;
-       max = 100;
     }else{
-
        per = (item.value.current/item.value.total)*100;
-       max = (item.value.total/item.value.total)*100;
     }
-    const toVal = Math.round(per);
-
-    const progressAnim = progress.interpolate({
-        inputRange: [0, max],
-        outputRange: ['0%','100%']
-    })
-
-    Animated.timing(progress, {
-        toValue: toVal,
-        duration: 1000,
-        useNativeDriver: false
-    }).start();
+    const progressWidth = `${Math.max(0, Math.min(100, Math.round(per)))}%`;
 
     return(
 
@@ -294,17 +282,16 @@ const Prosses = (props) => {
                         backgroundColor: '#00000020',
 
                     }}>
-                        <Animated.View
+                        <View
                             key={index}
                             style={[{
                             height: toDp(20),
                             borderRadius: toDp(20),
                             backgroundColor: '#FF9900'
                         },{
-                            width: progressAnim
-                        }]}>
-
-                        </Animated.View>
+                            width: progressWidth
+                        }]}
+                        />
 
                     </View>
                 </View>

@@ -2,6 +2,8 @@
 
 ## v1.0.0 — Sinkronisasi Native dan PWA
 
+- Hotfix: menghapus pembuatan animasi native di dalam render kartu riwayat yang dapat menyebabkan force close pada halaman Kemajuan setelah migrasi data.
+- Progress bar riwayat kini dirender secara statis dengan batas 0–100%, disertai pengaman nilai null dan cleanup listener navigasi yang kompatibel.
 - Aplikasi Native memakai API PWA sebagai sumber pusat untuk identitas, profil/avatar, kemajuan, ranking, hasil ujian, grup, dan resume ujian.
 - Autentikasi Native memakai Bearer access token dan rotating refresh token; sesi persisten Android disimpan dengan EncryptedSharedPreferences dan Android Keystore, tanpa fallback plaintext.
 - Hasil ujian Native dikirim secara idempotent ke endpoint pusat dan resume ujian diisolasi per akun serta kuis.
