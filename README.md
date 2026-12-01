@@ -1,6 +1,6 @@
 # 📖 BAQI — Memahami Ilmu Secara Interaktif
 
-**BAQI** adalah aplikasi pembelajaran mobile berbasis **React Native** yang menyajikan kurikulum interaktif **Memahami Al-Quran** serta **Ilmu Perminyakan** (Petrofisika, Chemical Enhanced Oil Recovery/CEOR, Migas Non-Konvensional/MNK, serta Uji Sumur dan Pengasaman). Materi menyediakan dokumen, menu video dengan penanda ketersediaan, dan ujian berjenjang—dari kuis per materi, ujian per pelajaran, hingga ujian akhir bab—lengkap dengan peringkat dan grup belajar.
+**BAQI** adalah aplikasi pembelajaran mobile berbasis **React Native** yang menyajikan kurikulum interaktif **Memahami Al-Quran** serta **Ilmu Perminyakan** (Petrofisika, Chemical Enhanced Oil Recovery/CEOR, Migas Non-Konvensional/MNK, serta Stimulasi Sumur dan Pengasaman). Materi menyediakan dokumen, menu video dengan penanda ketersediaan, dan ujian berjenjang—dari kuis per materi, ujian per pelajaran, hingga ujian akhir bab—lengkap dengan peringkat dan grup belajar.
 
 > Rilis Android terbaru (APK): <https://github.com/yuwanch3/baqi/releases>
 
@@ -12,10 +12,10 @@
   - **Memahami Al-Quran** — belajar Al-Quran dengan materi, latihan, dan ujian per pelajaran.
   - **Memahami Ilmu Perminyakan** — Petrofisika & Chemical EOR: 12 bab, 36 sub-bab, 72 materi, dan **960 soal**.
   - **Migas Non-Konvensional** — 8 bab, 24 sublevel, 48 materi dari dua buku sumber, dan **880 soal bilingual**.
-  - **Uji Sumur dan Pengasaman** — 4 bab, 17 sublevel, 37 materi dari buku *Pengasaman Sumur Minyak*, dan **555 soal bilingual berbasis sumber**.
+  - **Stimulasi Sumur dan Pengasaman** — 4 bab, 17 sublevel, 37 materi dari buku *Pengasaman Sumur Minyak*, dan **555 soal bilingual berbasis sumber**.
 - **🎬 Belajar Multi-Modal** — setiap materi memiliki menu **Tonton**, **Baca**, dan **Unduh**; halaman Tonton menyediakan pilihan video **Indonesia / English** bila keduanya tersedia, dan materi tanpa video menampilkan status bahwa video belum tersedia.
 - **📝 Ujian Berjenjang**
-  - Menu **Ujian** terpusat: pilih **Memahami Al-Quran / Petrofisika / Chemical EOR / Migas Non-Konvensional / Uji Sumur dan Pengasaman**, lalu pilih ujiannya.
+  - Menu **Ujian** terpusat: pilih **Memahami Al-Quran / Petrofisika / Chemical EOR / Migas Non-Konvensional / Stimulasi Sumur dan Pengasaman**, lalu pilih ujiannya.
   - Kuis per materi (5 soal)
   - Ujian Pelajaran per sub-bab (10 soal)
   - Ujian akhir bab tiga sesi: Inisialisasi (10), Final Test (20), dan Final Advanced (20)
@@ -25,6 +25,7 @@
 - **🌐 Multi-Bahasa** — antarmuka Bahasa Indonesia & English (React i18next).
   - Halaman Tonton mengingat pilihan bahasa video dan otomatis memakai versi yang tersedia; batch awal menyediakan 25 video Indonesia materi Qur'an.
 - **👤 Akun & Autentikasi** — login/register, Google & Facebook sign-in, dan profil pengguna.
+- **🔄 Data Terpusat** — identitas, profil, kemajuan, ranking, hasil ujian, grup, dan resume Native menggunakan API pusat yang sama dengan PWA; sesi Android disimpan terenkripsi melalui Android Keystore.
 
 ---
 
@@ -126,6 +127,15 @@ Lihat riwayat lengkap di [CHANGELOG.md](./CHANGELOG.md).
 ---
 
 ## 📜 Changelog
+
+### v1.0.0 — Sinkronisasi Native dan PWA
+- Menyatukan akun, profil, avatar, kemajuan, ranking, hasil ujian, grup, dan resume melalui API pusat PWA.
+- Menambahkan sesi Native berbasis Bearer/refresh token dengan penyimpanan terenkripsi Android Keystore dan fallback memory-only.
+- Mempercepat halaman Kemajuan dengan satu request, cache tampilan, dan refresh di background.
+- Memigrasikan riwayat skor, ranking grup, dan resume legacy yang memiliki pasangan akun/kuis; data orphan dipertahankan dalam laporan karantina.
+- Membalik urutan konten banner serta menyamakan warna kategori CEOR di Ranking menjadi cyan.
+- Mengganti judul **Uji Sumur dan Pengasaman** menjadi **Stimulasi Sumur dan Pengasaman** dan menjaga judul kartu tetap satu baris.
+- Menyelaraskan versi Android dan npm ke **1.0.0**.
 
 ### v0.9.1 — Konsistensi Warna & Multi-Tambah Anggota
 - Menyamakan warna kartu bab, sublevel, dan ujian Pengasaman dengan pola warna kurikulum lainnya.

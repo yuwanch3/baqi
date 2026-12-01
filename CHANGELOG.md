@@ -1,5 +1,18 @@
 # Changelog BAQI
 
+## v1.0.0 — Sinkronisasi Native dan PWA
+
+- Aplikasi Native memakai API PWA sebagai sumber pusat untuk identitas, profil/avatar, kemajuan, ranking, hasil ujian, grup, dan resume ujian.
+- Autentikasi Native memakai Bearer access token dan rotating refresh token; sesi persisten Android disimpan dengan EncryptedSharedPreferences dan Android Keystore, tanpa fallback plaintext.
+- Hasil ujian Native dikirim secara idempotent ke endpoint pusat dan resume ujian diisolasi per akun serta kuis.
+- Halaman Kemajuan hanya memanggil endpoint progress satu kali, menampilkan cache lebih cepat, lalu memperbarui data di background.
+- Halaman Kemajuan kembali mengambil data saat layar mendapat fokus dan memakai bahasa aktif; hasil ujian yang baru diselesaikan langsung muncul tanpa restart aplikasi.
+- Persentase Kemajuan dirender langsung beserta jumlah ujian selesai/total.
+- Riwayat skor, ranking grup, dan resume legacy yang valid dimigrasikan ke pusat secara idempotent; orphan dan state invalid dipertahankan dalam laporan karantina.
+- Urutan konten banner dibalik tanpa mengubah desain, dan warna kategori CEOR di Ranking disamakan menjadi cyan.
+- Judul **Uji Sumur dan Pengasaman** diperbarui menjadi **Stimulasi Sumur dan Pengasaman**; judul kartu materi dan ujian dipertahankan satu baris dengan ukuran teks adaptif.
+- Versi Android, `package.json`, dan `package-lock.json` diselaraskan menjadi **1.0.0**.
+
 ## v0.9.1 — Konsistensi Warna & Multi-Tambah Anggota
 
 - Warna kartu bab, sublevel, dan ujian Uji Sumur dan Pengasaman mengikuti pola hijau, oranye, kuning-hijau, dan biru gelap seperti kurikulum lain.

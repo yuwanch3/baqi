@@ -30,7 +30,7 @@ import { centralProgress } from '../../../Configs/centralApi';
 
 const Prosses = (props) => {
   //setState
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   let halo = t('common:halo');
   let keseluruhan = t('common:keseluruhan');
   let semangat = t('common:semangat');
@@ -57,6 +57,7 @@ const Prosses = (props) => {
 
   const animatedValue = React.useRef(new Animated.Value(0)).current;
   const cirleRef = React.useRef();
+  const progressRequestInFlight = React.useRef(false);
   const halfCircle = radius+ strokeWidth;
   const circleCircumference = 2* Math.PI * radius;
   const animation = (toValue) => {
@@ -117,13 +118,16 @@ const Prosses = (props) => {
   };
 
   const loadProgress = async showLoader => {
+    if (progressRequestInFlight.current) return;
+    progressRequestInFlight.current = true;
     if (showLoader) setState(current => ({...current, loading: true}));
     try {
-      const result = await centralProgress.overview(lang === 'en' ? 'en' : 'id');
+      const result = await centralProgress.overview(i18n.language === 'en' ? 'en' : 'id');
       if (result && result.data) applyProgress(result.data);
     } catch (error) {
       if (showLoader) alert(err_data);
     } finally {
+      progressRequestInFlight.current = false;
       setState(current => ({...current, loading: false}));
     }
   };
@@ -174,6 +178,13 @@ const Prosses = (props) => {
       active = false;
     };
   }, []);
+
+  // Refresh after returning from an exam. React Navigation keeps this screen
+  // mounted, so a mount-only request would continue showing stale cache.
+  useEffect(() => {
+    const subscription = props.navigation.addListener('didFocus', () => loadProgress(false));
+    return () => subscription.remove();
+  }, [i18n.language]);
 
   useEffect(() => {
     animatedValue.setValue(0);
