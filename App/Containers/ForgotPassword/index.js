@@ -19,6 +19,7 @@ import { sha1 } from 'react-native-sha1';
 import { svr } from '../../Configs/apikey';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { centralAuth } from '../../Configs/centralApi';
 
 const Login = (props) => {
   const { t }   = useTranslation();
@@ -53,14 +54,16 @@ const Login = (props) => {
     secureTextEntry: true,
     loading: false,
     username: '',
-    email:'aws.asdjasdhj@gmail.com',
+    email:'',
     password:'',
     confirmMail:'',
     getUsername:true,
     showEmail:false,
     resetPassword:false,
     valPass:'',
-    btnRes:false
+    btnRes:false,
+    resetId:'',
+    resetCode:''
   })
 
   const showAlertone = (data) => {
@@ -77,48 +80,17 @@ const Login = (props) => {
     )
   }
   //must change
-  const fetchUser = () => {
+  const fetchUser = async () => {
     const username = state.username;
+    if (!username.trim()) return showAlertone(inf_wajib);
     setState(state => ({...state, loading: true }))
-    const data ={uname:username}
-      axios.post(svr.url+'forgetpass/'+svr.api, data)
-      .then(result =>{
-          if(result.data.status==200){
-
-               let data = result.data.value.map(doc => {
-                  return {
-                    id: doc.id,
-                    value: doc
-                  }
-               })
-
-              if(data.length === 0) {
-                showAlertone(err_user404)
-              } else {
-                //save Async Storage
-                AsyncStorage.setItem('fgusers', JSON.stringify(data[0].value))
-                AsyncStorage.setItem('fguid', JSON.stringify(data[0].id))
-                getData()
-
-              }
-              setState(state => ({...state, loading: false }))
-          }else if(result.data.status==404){
-            showAlertone(err_user404)
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==500){
-            showAlertone(err_500)
-            setState(state => ({...state, loading: false }))
-          }else{
-            showAlertone(err_data)
-            setState(state => ({...state, loading: false }))
-          }
-
-      }).catch(err =>{
-        console.log(err)
+    try {
+        const result = await centralAuth.forgotPassword(username.trim());
+        setState(state => ({...state, loading:false, resetId:result.reset_id, getUsername:false, showEmail:true}))
+    } catch (err) {
         showAlertone(err_data)
         setState(state => ({...state, loading: false }))
-      })
+    }
   }
 
   const getData = () =>{
@@ -170,33 +142,20 @@ const Login = (props) => {
  }
 
   //must change
-  const updateNewPassword = () =>{
-    const data = {
-      password : state.password
-    }
+  const updateNewPassword = async () =>{
     setState(state => ({...state, loading: true }))
-    axios.post(svr.url+'forgetpass/up/'+state.id+'/'+svr.api, data)
-    .then(result =>{
-        if(result.data.status==200){
-          showSuccess()
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==500){
-          showAlertone(err_500V3)
-          setState(state => ({...state, loading: false }))
-        }else{
-          showAlertone(err_data)
-          setState(state => ({...state, loading: false }))
-        }
-    }) .catch(err =>{
-      console.log(err)
-      showAlertone(err_konek)
+    try {
+      await centralAuth.resetPassword(state.resetId,state.resetCode,state.password);
+      showSuccess()
+    } catch (err) {
+      showAlertone(err && err.code === 'RESET_CODE_INVALID' ? err_emailNsm : err_konek)
+    } finally {
       setState(state => ({...state, loading: false }))
-    })
-
+    }
   }
 
   const verifyEmail = () =>{
-      if(state.email === state.confirmMail){
+      if(state.resetCode.trim() !== ''){
         setState(state => ({...state, showEmail: false }))
         setState(state => ({...state, resetPassword: true }))
 
@@ -208,11 +167,10 @@ const Login = (props) => {
   const passlength = (pass) =>{
     const psw = pass;
 
-    if(psw.length >= 6 ){
+    setState(state => ({...state, password: pass }));
+    if(psw.length >= 8 ){
       setState(state => ({...state, valPass: false }));
         setState(state => ({...state, btnRes: true }));
-      Shaone(pass);
-
     }else{
       setState(state => ({...state, valPass: true }))
         setState(state => ({...state, btnRes: false }));
@@ -271,18 +229,18 @@ const Login = (props) => {
             {state.showEmail==true ?
               (
                 <View>
-                  <Text style={styles.mailTrap}>{hideemail(state.email)}</Text>
+                  <Text style={styles.textName}>{verifikasi}</Text>
 
                   <TextInput
                     style={styles.textInput}
-                    placeholder={plc_email}
+                    placeholder={verifikasi}
                     placeholderTextColor={'grey'}
-                    value={state.confirmMail}
-                    onChangeText={(text) => setState(state => ({...state, confirmMail: text })) }
+                    value={state.resetCode}
+                    onChangeText={(text) => setState(state => ({...state, resetCode: text })) }
                   />
 
                   <Text style={styles.mailTips}>
-                  * {plc_email}...
+                  * Masukkan kode yang dikirim ke email akun.
                   </Text>
                 </View>
 

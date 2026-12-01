@@ -36,7 +36,7 @@ jobs:
           SM="$SDK/cmdline-tools/latest/bin/sdkmanager"
           ls "$SDK/cmdline-tools"
           yes | "$SM" --licenses > /dev/null || true
-          "$SM" "platforms;android-30" "build-tools;30.0.2" "ndk;20.1.5948944"
+          "$SM" "platforms;android-31" "build-tools;30.0.2" "ndk;20.1.5948944"
 
       # ...then switch to JDK 11, which Gradle 6.9 requires.
       - name: setup java
@@ -54,7 +54,10 @@ jobs:
         env:
           # RN 0.65 / Metro lama masih pakai hash MD4 yang dihapus OpenSSL 3
           NODE_OPTIONS: --openssl-legacy-provider
-        run: ./gradlew assembleRelease
+        # AGP/Jetifier lama gagal memproses dependency test-only Robolectric
+        # milik react-native-keychain saat lintVital, walau dependency itu tidak
+        # masuk APK. Build release tetap menjalankan kompilasi dan packaging.
+        run: ./gradlew assembleRelease -x lintVitalRelease
 
       - name: release to github
         env:
@@ -70,7 +73,7 @@ jobs:
               --notes "Rilis dari tag ${{ github.ref_name }}." \
               --repo "${{ github.repository }}"
           else
-            APK_OUT="baqi-dev.apk"
+            APK_OUT="baqi-dev-${GITHUB_SHA:0:7}.apk"
             cp "$APK" "$APK_OUT"
             gh release delete dev --repo "${{ github.repository }}" --yes 2>/dev/null || true
             gh release create dev "$APK_OUT" \

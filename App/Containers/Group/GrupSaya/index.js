@@ -14,6 +14,7 @@ import {
 import { allLogo } from '@Assets';
 import { toDp } from '@percentageToDP';
 import { useTranslation } from 'react-i18next';
+import { centralGroups } from '../../../Configs/centralApi';
 import NavigatorService from '@NavigatorService'
 import Loader from '@Loader'
 import HeaderTransparent from '@HeaderTransparent'
@@ -81,37 +82,21 @@ const GrupSaya = (props) => {
     )
   }
 
-  const loadGrup = () =>{
+  const loadGrup = async () =>{
     setState(state => ({...state, loading: true }))
-    axios.get(svr.url+'grup/grupsaya/'+props.navigation.state.params.uid+'/'+svr.api)
-    .then(result =>{
-
-        if(result.data.status==200){
-          //console.log('New  => '+ JSON.stringify(result) )
-          let data = result.data.data.map(doc => {
+    try {
+          const result = await centralGroups.list('mine');
+          let data = (result.data || []).map(doc => {
               return {
-                total: result.data.total,
-                value: doc
+                total: result.data.length,
+                value: {...doc, gid:doc.id, descrip:doc.description}
               }
            })
-          //console.log('New  ------=> '+ JSON.stringify(data))
-          setState(state => ({...state, loading: false, arrayData: data, total: data[0].total}))
-          setState(state => ({...state, loading: false }))
-          setState(state => ({...state, datafix: data, thisdata: true }))
-
-
-        }else if(result.data.status==404){
-          //alert("Data tidak ditemukan!");
-          setState(state => ({...state, loading: false, thisdata: false }))
-
-        }else if(result.data.status==500){
-          showAlertone(err_500);
-          setState(state => ({...state, loading: false, thisdata: false }))
-        }
-    }).catch(err =>{
+          setState(state => ({...state, loading:false, arrayData:data, total:data.length, datafix:data, thisdata:data.length>0}))
+    } catch (err) {
       showAlertone(err_data)
       setState(state => ({...state, loading: false, thisdata: false }))
-    })
+    }
   }
 
   const refresh = () =>{

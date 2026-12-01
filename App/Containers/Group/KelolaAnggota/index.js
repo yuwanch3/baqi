@@ -16,6 +16,7 @@ import { toDp } from '@percentageToDP';
 import Loader from '@Loader';
 import NavigatorService from '@NavigatorService';
 import { svr } from '../../../Configs/apikey';
+import { centralGroups } from '../../../Configs/centralApi';
 
 const KelolaAnggota = (props) => {
   const { t } = useTranslation();
@@ -33,22 +34,24 @@ const KelolaAnggota = (props) => {
     Alert.alert(t('common:informasi'), message, [{text: t('common:oke')}]);
   };
 
-  const getMembers = () => {
+  const getMembers = async () => {
     setLoading(true);
-    axios.get(svr.url+'grup/current/'+params.idgrup+'/'+svr.api)
-      .then(result => {
+    try {
+        const result = await centralGroups.detail(params.idgrup);
+        const detail = result.data || {};
+        const group = detail.group || {};
         setLoading(false);
-        if(result.data.status === 200){
-          const data = Array.isArray(result.data.datas) ? result.data.datas : [];
-          setMembers(data.filter(item => item.gm_uid !== result.data.owner));
-        }else{
-          showMessage(t('common:err_data'));
-        }
-      })
-      .catch(() => {
+        const data = Array.isArray(detail.members) ? detail.members : [];
+        setMembers(data.filter(item => item.id !== group.owner_user_id).map(item => ({
+          gm_uid:item.id,
+          name:item.name,
+          picture:item.avatar_url,
+          created:item.joined_at,
+        })));
+      } catch (error) {
         setLoading(false);
         showMessage(t('common:err_500V2'));
-      });
+      }
   };
 
   const toggleMember = (uid) => {
@@ -78,17 +81,12 @@ const KelolaAnggota = (props) => {
     );
   };
 
-  const submitAction = () => {
+  const submitAction = async () => {
     setLoading(true);
-    const endpoint = isTransfer ? 'leave' : 'removemembers';
-    const payload = isTransfer
-      ? {uid: params.uid, new_owner: selected[0]}
-      : {owner: params.owner, members: selected};
-
-    axios.post(svr.url+'grup/'+endpoint+'/'+params.idgrup+'/'+svr.api, payload)
-      .then(result => {
+    try {
+        if(isTransfer) await centralGroups.leave(params.idgrup,selected[0]);
+        else await centralGroups.removeMembers(params.idgrup,selected);
         setLoading(false);
-        if(result.data.status === 200){
           if(isTransfer){
             NavigatorService.navigate('GrupSaya', {uid: params.uid});
           }else{
@@ -97,16 +95,10 @@ const KelolaAnggota = (props) => {
               onPress: () => props.navigation.goBack(),
             }]);
           }
-        }else if(result.data.status === 403){
-          showMessage(t('common:g_adminOnly'));
-        }else{
-          showMessage(t('common:err_data'));
-        }
-      })
-      .catch(() => {
+      } catch (error) {
         setLoading(false);
-        showMessage(t('common:err_500V2'));
-      });
+        showMessage(error && error.code === 'GROUP_ADMIN_REQUIRED' ? t('common:g_adminOnly') : t('common:err_500V2'));
+      }
   };
 
   const renderMember = ({item}) => {

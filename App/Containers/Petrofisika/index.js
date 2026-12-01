@@ -34,7 +34,7 @@ const Petrofisika = (props) => {
       <Pressable style={[styles.menu, {backgroundColor: warna, alignItems:'center'}]} onPress={() => goTo(materi, title)}>
         <Image source={icon} style={{width:toDp(55), height:toDp(55)}}/>
         <View style={styles.mnrow}>
-          <Text style={styles.titlemn}>{label}</Text>
+          <Text style={styles.titlemn} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{label}</Text>
           <Text style={styles.titledt}>{deskripsi}</Text>
         </View>
       </Pressable>

@@ -6,9 +6,9 @@ project.ext.vectoricons = [
 apply from: "../../node_modules/react-native-vector-icons/fonts.gradle"
 
 import com.android.build.OutputFile
-ext.versionMajor = 0
-ext.versionMinor = 9
-ext.versionPatch = 1
+ext.versionMajor = 1
+ext.versionMinor = 0
+ext.versionPatch = 0
 ext.versionClassifier = null
 ext.isSnapshot = false
 ext.minimumSdkVersion = 21
@@ -227,6 +227,7 @@ private String generateVersionName() {
 }
 
 dependencies {
+    implementation 'androidx.security:security-crypto:1.0.0'
     implementation platform('com.google.firebase:firebase-bom:29.0.0')
     //implementation platform('com.google.firebase:firebase-bom:30.2.0')
     implementation('com.google.firebase:firebase-auth') {

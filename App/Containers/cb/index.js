@@ -11,8 +11,6 @@ import {
 import { allLogo } from '@Assets';
 import { toDp } from '@percentageToDP';
 import Header from '@Header'
-import { svr } from '../../Configs/apikey';
-import axios from 'axios';
 import NavigatorService from '@NavigatorService';
 import translate from 'translate-google-api';
 
@@ -27,46 +25,6 @@ const Cb = () => {
     langTo:'en'
   })
   const [Rs, setR]=useState('')
-  const id = 'USR00000000000000001';
-  const get=()=>{
-     axios.get(svr.url+'skor/'+id)
-    .then(response => {
-      if(response.status==200){
-
-        setState(state => ({...state,
-          id:response.data.value.uid,
-          rank:response.data.value.rank,
-          skor:response.data.value.total,
-          name:response.data.value.name
-
-        }))
-
-      }else{
-        alert('gagal')
-      }
-    }
-    )
-    .catch(err => console.log(err));
-  }
-  const get_skor = async (event) =>{
-    try{
-      const response = await axios.get('https://baqi.invitebyme.com/skor/USR00000000000000001');
-      if(response.status==200){
-        setState(state => ({...state,
-          id:response.data.value.uid,
-          rank:response.data.value.rank,
-          skor:response.data.value.total,
-          name:response.data.value.name
-
-        }))
-
-      }else{
-        alert('gagal')
-      }
-    }catch (e){
-      alert('Erros: '+e)
-    }
-  }
   useEffect(()=>{
 
   },[])

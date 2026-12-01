@@ -23,6 +23,7 @@ let { width, height } = Dimensions.get('window')
 import LinearGradient from 'react-native-linear-gradient'
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { useTranslation } from 'react-i18next';
+import { centralGroups } from '../../../Configs/centralApi';
 
 const GrupDetail = (props,{navigation}) => {
     const { t }   = useTranslation();
@@ -102,63 +103,52 @@ const GrupDetail = (props,{navigation}) => {
       )
     }
 
-    const getMember = () =>{
+    const getMember = async () =>{
       //setState(state => ({...state, loading: true }))
-      axios.get(svr.url+'grup/current/'+props.navigation.state.params.idgrup+'/'+svr.api)
-      .then(result =>{
-
-          if(result.data.status==200){
-           console.log('New  => '+ JSON.stringify(result.data))
-            const members = Array.isArray(result.data.datas) ? result.data.datas : [];
+      try {
+            const result = await centralGroups.detail(props.navigation.state.params.idgrup);
+            const detail = result.data || {};
+            const group = detail.group || {};
+            const members = Array.isArray(detail.members) ? detail.members : [];
             let data = members.map(doc => {
                 return {
-                  owner: result.data.owner,
-                  total: result.data.total_member,
-                  member: doc
+                  owner: group.owner_user_id,
+                  total: members.length,
+                  member: {
+                    gm_uid: doc.id,
+                    name: doc.name,
+                    created: doc.joined_at,
+                    picture: doc.avatar_url,
+                  }
                 }
              })
-             setRefreshing(false);
-            //console.log('New  =============> '+ JSON.stringify(data) )
-
+            setRefreshing(false);
             setState(state => ({...state, loading: false,
                                           arrayAnggota: data,
-                                          total: result.data.total_member,
-                                          owner: result.data.owner,
-                                          judulGrup: result.data.title || props.navigation.state.params.judulgrup,
-                                          descGrup: result.data.description || props.navigation.state.params.deskripsi
+                                          total: members.length,
+                                          owner: group.owner_user_id,
+                                          judulGrup: group.title || props.navigation.state.params.judulgrup,
+                                          descGrup: group.description || props.navigation.state.params.deskripsi,
+                                          currentRank: detail.rank && detail.rank.rank != null ? detail.rank.rank : '-'
             }))
-            getCurrentRank();
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==500){
-            showAlertone(err_500);
-            setState(state => ({...state, loading: false }))
-          }
-          //setState(state => ({...state, loading: false }))
-      }).catch(err =>{
+      } catch (err) {
+        setRefreshing(false);
         showAlertone(err_data)
         setState(state => ({...state, loading: false }))
-      })
+      }
     }
 
-    const leaveGroup = (uid) =>{
+    const leaveGroup = async (uid) =>{
       setState(state => ({...state, loading: true }))
-      axios.post(svr.url+'grup/leave/'+props.navigation.state.params.idgrup+'/'+svr.api, {
-        uid: uid
-      })
-      .then(result =>{
+      try {
+          await centralGroups.leave(props.navigation.state.params.idgrup)
           setState(state => ({...state, loading: false }))
-          if(result.data.status==200){
-            NavigatorService.navigate('GrupSaya', {uid:state.id})
-          }else if(result.data.status==409){
-            chooseNewAdmin()
-          }else{
-            showAlertone(err_data)
-          }
-      }).catch(err =>{
-          showAlertone(err_500V2)
+          NavigatorService.navigate('GrupSaya', {uid:state.id})
+      } catch (err) {
+          if (err && err.code === 'NEW_GROUP_ADMIN_REQUIRED') chooseNewAdmin()
+          else showAlertone(err_500V2)
           setState(state => ({...state, loading: false }))
-      })
+      }
     }
 
     const chooseNewAdmin = () =>{
@@ -171,33 +161,6 @@ const GrupDetail = (props,{navigation}) => {
     }
 
     //get current user rank
-    const getCurrentRank = () =>{
-      let uid = props.navigation.state.params.uid;
-      setState(state => ({...state, loading: true }))
-      axios.get(svr.url+'grup/rank/currentrank/'+uid+'/'+props.navigation.state.params.idgrup+'/'+svr.api)
-      .then(result =>{
-          console.log('---res--->'+JSON.stringify(result));
-          if(result.data.status==200){
-            //set state rank
-            const rankNow = (result.data.value && result.data.value.rank != null) ? result.data.value.rank : '-';
-            setState(state => ({...state, currentRank: rankNow }))
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==500){
-            setState(state => ({...state, currentRank: '-' }))
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==404){
-            setState(state => ({...state, currentRank: '-' }))
-            setState(state => ({...state, loading: false }))
-          }
-          //setState(state => ({...state, loading: false }))
-      }).catch(err =>{
-          setState(state => ({...state, currentRank: '-' }))
-          setState(state => ({...state, loading: false }))
-      })
-    }
-
     const confirmLeave = (uid, owner) => {
         const isOwner = uid === owner;
         const message = isOwner

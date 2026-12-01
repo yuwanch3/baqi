@@ -16,6 +16,7 @@ import ExamMessage from '@ExamMessage';
 import {svr} from '../../Configs/apikey'
 import axios from 'axios'
 import { useTranslation } from 'react-i18next';
+import { centralProgress, newCentralIdempotencyKey } from '../../Configs/centralApi';
 
 // Bagi opsi drag menjadi baris maksimal 2 item.
 // Sisa ganjil otomatis berada di baris terakhir dan akan ditengahkan oleh style dragRow.
@@ -104,6 +105,7 @@ const FinalExam = (props) => {
     const [correctTemp, setCorrecttemp] = useState(0);
     const [wrscore, setWscore] = useState(0);
     const [lastestnumber, setLasnum] = useState(0);
+    const [submissionKey] = useState(newCentralIdempotencyKey());
 
     // ==== Alur 3 sesi (khusus Petrofisika & CEOR) ====
     // flow hanya aktif bila layar dibuka dari ExamPetro/ExamCeor dengan param flow='petro3'.
@@ -308,41 +310,9 @@ const FinalExam = (props) => {
 
     //Perubahan disini
     const getScore = () => {
-      const uids     = props.navigation.state.params.uid;
       const mids     = props.navigation.state.params.lid;
-      const excerpt  = props.navigation.state.params.excerpt;
-
       setMid(props.navigation.state.params.lid);
-      setState(state => ({...state, loading: true }))
-      axios.get(svr.url+'skor/getmid/'+uids+'/'+mids+'/'+excerpt+'/'+svr.api)
-      .then(result=>{
-        console.log(JSON.stringify(result));
-          if(result.data.status==200){
-            setState(state => ({...state, loading: false }))
-            if (flowActive) {
-              // sesi ini sudah lulus -> langsung ke sesi berikutnya
-              flowNextSession()
-            } else {
-              toggleModal()
-            }
-
-          }else if(result.data.status==404){
-            if(done===false) {
-
-              console.log('===> get soal');
-              getSoal();
-            }
-            setState(state => ({...state, loading: false }))
-          }else if(result.data.status==500){
-            showAlert(err_500);
-            setState(state => ({...state, loading: false }))
-          }
-
-      }).catch(err=>{
-        showAlertone(dataNull)
-        setState(state => ({...state, loading: false }))
-      })
-
+      if (mids && done === false) getSoal();
     }
 
     //cek disini
@@ -498,84 +468,38 @@ const FinalExam = (props) => {
     }
 
     const getLastest = () => {
-      const uids = props.navigation.state.params.uid;
       const mids = props.navigation.state.params.lid;
       const excerpt  = props.navigation.state.params.excerpt;
-      const lid     = props.navigation.state.params.lid;
-      const sublid  = props.navigation.state.params.sublid;
-      console.log('ah--->'+svr.url+'lastest/get/'+mids+'/'+uids+'/'+excerpt+'/'+svr.api);
+      setMid(mids);
       setState(state => ({...state, loading: true }))
-      axios.get(svr.url+'lastest/get/'+mids+'/'+uids+'/'+excerpt+'/'+svr.api)
+      centralProgress.examState(mids,excerpt)
       .then(result=>{
-        //console.log("=======> "+JSON.stringify(result.data.status));
-
-          if(result.data.status==200){
-            //jika ada ambil id
-            let data = {
-                  id: result.data.value[0].id,
-                  value: result.data.value
-            }
-
-            setState(state => ({...state, loading: false }))
-            setState(state => ({...state, lastestId: data.id }))
-            setState(state => ({...state, lastData: data}))
-            AsyncStorage.setItem('lastestId', data.id);
-            AsyncStorage.setItem('current', data.value[0].current);
-            AsyncStorage.setItem('wrong', data.value[0].wrong);
-            AsyncStorage.setItem('correct',data.value[0].correct);
-            setLasnum(data.value[0].current);
-            getScore()
-            //console.log('===========> adad' + uids);
-
-          }else if(result.data.status==404){
-            //insert
-            insertLastest()
-            //console.log('===========> insert'+ uids);
-            setState(state => ({...state, loading: false }))
-          }else if(result.data.status==500){
-            showAlert(err_500);
-            setState(state => ({...state, loading: false }))
-          }
-      }).catch(err=>{
-        showAlertone(dataNull)
+        const data = result && result.data;
+        if (data) {
+          AsyncStorage.setItem('current',String(data.current));
+          AsyncStorage.setItem('wrong',String(data.wrong));
+          AsyncStorage.setItem('correct',String(data.correct));
+          setLasnum(data.current);
+        } else {
+          AsyncStorage.multiSet([['current','0'],['wrong','0'],['correct','0']]);
+          setLasnum(0);
+        }
+      })
+      .catch(()=>{
+        AsyncStorage.multiSet([['current','0'],['wrong','0'],['correct','0']]);
+        setLasnum(0);
+      })
+      .finally(()=>{
+        getScore();
         setState(state => ({...state, loading: false }))
       })
 
     }
 
     const insertLastest = () =>{
-      const uids = props.navigation.state.params.uid;
       const mids = props.navigation.state.params.lid;
       const excerpt  = props.navigation.state.params.excerpt;
-      const lid     = props.navigation.state.params.lid;
-      const sublid  = props.navigation.state.params.sublid;
-        let body = {
-         uid: uids,
-         mid: mids,
-         lid: lid,
-         sublid: sublid,
-         total: 0,
-         excerpt: excerpt,
-         correct: 0,
-         wrong: 0,
-         current:0,
-         status:''
-       }
-
-        axios.post(svr.url+'lastest/'+svr.api+'/', body)
-        .then(result =>{
-
-            if(result.data.status==201){
-              //console.log('=================>sukses' + JSON.stringify(result.data.last_id));
-              setState(state => ({...state, lastestId: result.data.last_id }))
-              getScore();
-            }else if(result.data.status==500){
-              showAlertone(err_data500Nr)
-            }
-        }).catch(err =>{
-          console.log(err)
-          showAlertone(err_konek)
-        })
+      centralProgress.saveExamState({legacyContentId:mids,excerpt,total:0,current:0,correct:0,wrong:0}).catch(()=>null).finally(()=>getScore())
     }
 
     const updateLastest = (lastestId,  wrscore, score) =>{
@@ -596,31 +520,7 @@ const FinalExam = (props) => {
       }
 
       console.log('salah ====== > '+wrongAnswer+'  benar :'+correct_answ);
-        let body = {
-         uid: uids,
-         mid: mids,
-         lid: lid,
-         sublid: sublid,
-         total: allQuestions.length,
-         excerpt: excerpt,
-         correct: correct_answ,
-         wrong: wrongAnswer,
-         current: currentNow,
-         status:''
-       }
-
-        axios.post(svr.url+'lastest/'+lastestId+'/'+svr.api+'/', body)
-        .then(result =>{
-           //console.log("=================>"+ JSON.stringify(result));
-            if(result.data.status==200){
-              //alert('Yees')
-            }else if(result.data.status==500){
-              showAlertone(err_data500Nr)
-            }
-        }).catch(err =>{
-          console.log(err)
-          showAlertone(err_konek)
-        })
+        centralProgress.saveExamState({legacyContentId:mids,excerpt,total:allQuestions.length,current:currentNow,correct:correct_answ,wrong:wrongAnswer}).catch(()=>null)
     }
 
     const resetLastest = (lastestId) =>{
@@ -631,47 +531,11 @@ const FinalExam = (props) => {
       const sublid  = props.navigation.state.params.sublid;
       let wrongAnswer = wrscore;
 
-        let body = {
-         uid: uids,
-         mid: mids,
-         lid: lid,
-         sublid: sublid,
-         total: 0,
-         excerpt: excerpt,
-         correct: 0,
-         wrong: 0,
-         current: 0,
-         status:''
-       }
-      //console.log('lastest ====== > '+lastestId);
-        axios.post(svr.url+'lastest/'+lastestId+'/'+svr.api+'/', body)
-        .then(result =>{
-           //console.log("=================>"+ JSON.stringify(result));
-            if(result.data.status==200){
-              //alert('Yees')
-            }else if(result.data.status==500){
-              showAlertone(err_data500Nr)
-            }
-        }).catch(err =>{
-          console.log(err)
-          showAlertone(err_konek)
-        })
+      centralProgress.saveExamState({legacyContentId:mids,excerpt,total:0,current:0,correct:0,wrong:0}).catch(()=>null)
     }
 
     const deleteLastest = (lastestId) =>{
-      axios.delete(svr.url+'lastest/del/'+lastestId+'/'+svr.api)
-      .then(result =>{
-         //console.log("=================>"+ JSON.stringify(result));
-          if(result.data.status==200){
-            //alert('Yees')
-            console.log('deletedd!')
-          }else if(result.data.status==500){
-            console.log('Fiailed remove')
-          }
-      }).catch(err =>{
-        console.log(err)
-        console.log('Tidak dapat terhubung ke server!')
-      })
+      centralProgress.deleteExamState(props.navigation.state.params.lid,props.navigation.state.params.excerpt).catch(()=>null)
     }
     //--------------------------
 
@@ -696,7 +560,7 @@ const FinalExam = (props) => {
       }
     }
 
-    const pushScore = (afterSave) => {
+    const pushScore = async (afterSave) => {
       let wrongAnswer  = wrscore;
       let correct_answ = score;
       if(wrongTemp!=0 || correctTemp!=0){
@@ -709,42 +573,16 @@ const FinalExam = (props) => {
       }
       //let wrongAnswer = allQuestions.length-score;
       let excerpts    = props.navigation.state.params.excerpt;
-      let body = {
-       uid: state.id,
-       mid: mid,
-       skor: correct_answ,
-       excerpt: excerpts,
-       correct: correct_answ,
-       wrong: wrongAnswer,
-     }
       setState(state => ({...state, loading: true }))
-      axios.post(svr.url+'skor/'+svr.api+'/', body)
-      .then(result =>{
-
-          if(result.data.status==201){
-            if (afterSave) { afterSave() } else { props.navigation.goBack() }
-            setState(state => ({...state, loading: false }))
-
-          }else if(result.data.status==500){
-            showAlertone(err_data500Nr)
-            if (afterSave) { afterSave() } else { props.navigation.goBack() }
-            setState(state => ({...state, loading: false }))
-          }else if(result.data.status==404){
-            console.log(JSON.stringify(result.data));
-            //masuk ke grup
-            showAlert(err_data404Grp)
-            setState(state => ({...state, loading: false }))
-          }else if(result.data.status==400){
-            console.log(JSON.stringify(result.data));
-            //grup tidak terdeteksi
-            showAlert(err_savingData)
-            setState(state => ({...state, loading: false }))
-          }
-      }).catch(err =>{
-        console.log(err)
+      try {
+        await centralProgress.submitLegacyAttempt({legacyContentId:mid,excerpt:excerpts,correct:correct_answ,wrong:wrongAnswer,locale:lang === 'en' ? 'en' : 'id',idempotencyKey:submissionKey});
+        await centralProgress.deleteExamState(mid,excerpts).catch(()=>null);
+        if (afterSave) { afterSave() } else { props.navigation.goBack() }
+      } catch (error) {
         showAlertone(err_konek)
+      } finally {
         setState(state => ({...state, loading: false }))
-      })
+      }
 
     }
 

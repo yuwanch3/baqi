@@ -20,6 +20,7 @@ import { svr } from '../../Configs/apikey';
 import axios from 'axios';
 import Header from '@Header'
 import { useTranslation } from 'react-i18next';
+import { centralAuth } from '../../Configs/centralApi';
 
 const UbahPassword = (props) => {
   const { t } = useTranslation();
@@ -52,7 +53,7 @@ const UbahPassword = (props) => {
     secureTextEntry: true,
     loading: false,
     username: '',
-    email:'firman.asdjasdhj@gmail.com',
+    email:'',
     password:'',
     confirmMail:'',
     getUsername:true,
@@ -77,44 +78,8 @@ const UbahPassword = (props) => {
   }
   //must change
   const fetchUser = () => {
-    const username = state.username;
-    setState(state => ({...state, loading: true }))
-    const data ={uname:username}
-      axios.post(svr.url+'forgetpass/'+svr.api, data)
-      .then(result =>{
-          if(result.data.status==200){
-
-               let data = result.data.value.map(doc => {
-                  return {
-                    id: doc.id,
-                    value: doc
-                  }
-               })
-
-              if(data.length === 0) {
-                showAlertone(err_user404)
-              } else {
-                //save Async Storage
-                AsyncStorage.setItem('fgusers', JSON.stringify(data[0].value))
-                AsyncStorage.setItem('fguid', JSON.stringify(data[0].id))
-                getData()
-
-              }
-              setState(state => ({...state, loading: false }))
-          }else if(result.data.status==404){
-            showAlertone(err_user404)
-            setState(state => ({...state, loading: false }))
-
-          }if(result.data.status==500){
-            showAlertone(err_500)
-            setState(state => ({...state, loading: false }))
-          }
-
-      }).catch(err =>{
-        console.log(err)
-        showAlertone(err_data)
-        setState(state => ({...state, loading: false }))
-      })
+    if (!state.username) return showAlertone(inf_wajib);
+    setState(state => ({...state, getUsername:false, showEmail:false, resetPassword:true}))
   }
 
   const getData = () =>{
@@ -166,26 +131,16 @@ const UbahPassword = (props) => {
  }
 
   //must change
-  const updateNewPassword = () =>{
-    const data = {
-      password : state.password
-    }
+  const updateNewPassword = async () =>{
     setState(state => ({...state, loading: true }))
-    axios.post(svr.url+'forgetpass/up/'+state.id+'/'+svr.api, data)
-    .then(result =>{
-        if(result.data.status==200){
-          showSuccess()
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==500){
-          showAlertone(err_500V3)
-          setState(state => ({...state, loading: false }))
-        }
-    }) .catch(err =>{
-      console.log(err)
-      showAlertone(err_konek)
+    try {
+      await centralAuth.changePassword(state.username,state.password);
+      showSuccess()
+    } catch (err) {
+      showAlertone(err && err.code === 'CURRENT_PASSWORD_INVALID' ? err_user404 : err_konek)
+    } finally {
       setState(state => ({...state, loading: false }))
-    })
-
+    }
   }
 
   const verifyEmail = () =>{
@@ -198,21 +153,12 @@ const UbahPassword = (props) => {
       }
   }
 
-  const Shaone = (pass) =>{
-    sha1(pass).then( hash => {
-      setState(state => ({...state, password: hash }));
-      //console.log(state.id);
-    })
-  }
-
   const passlength = (pass) =>{
     const psw = pass;
-
-    if(psw.length >= 6 ){
+    setState(state => ({...state, password: pass }));
+    if(psw.length >= 8 ){
       setState(state => ({...state, valPass: false }));
       setState(state => ({...state, btnRes: true }));
-
-      Shaone(pass);
 
     }else{
       setState(state => ({...state, valPass: true }))
@@ -253,12 +199,13 @@ const UbahPassword = (props) => {
             { state.getUsername==true ?
               (
               <View>
-                    <Text style={styles.textName}>{fpengguna}</Text>
+                    <Text style={styles.textName}>Sandi saat ini</Text>
 
                     <TextInput
                       style={styles.textInput}
-                      placeholder={plc_nmpengguna}
+                      placeholder="Sandi saat ini"
                       placeholderTextColor={'grey'}
+                      secureTextEntry={true}
                       onChangeText={(text) => setState(state => ({...state, username: text })) }
                     />
               </View>

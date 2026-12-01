@@ -35,6 +35,7 @@ import { GoogleSignin,
   } from 'react-native-fbsdk';
 import { useTranslation } from 'react-i18next';
 import { SignInWithAppleButton, appleAuth } from 'react-native-apple-authentication'
+import { centralAuth, centralProfile } from '../../../Configs/centralApi';
 
 const Profile = (props) => {
   const { t } = useTranslation();
@@ -70,9 +71,11 @@ const Profile = (props) => {
     email: '',
     modalVisible: false,
     options: {
-      width: 750,
-      height: 750,
+      width: 160,
+      height: 160,
       cropping: true,
+      includeBase64: true,
+      compressImageQuality: 0.6,
     },
     login:''
   })
@@ -193,69 +196,34 @@ const Profile = (props) => {
     return randomString;
 }
 
-  const upImageToServer=(imagePath) => {
-    const imageDta = new FormData();
-    imageDta.append("picture", {
-      uri: imagePath.path,
-      name: 'image.jpg',
-      type: 'image/jpg'
-    })
-    //console.log('THIS => '+ JSON.stringify(imageDta));
-    fetch(svr.url+'users/'+state.id+'/'+svr.api+'/',
-      {
-        headers:{
-          'Accept':'application/json',
-          'Content-Type': 'multipart/form-data'
-        },
-        method: 'POST',
-        body: imageDta
-      }
-    ).then(response => response.json())
-     .then(response => {
-        console.log(response)
-        if(response.status==200){
-          refresh()
-        }
-    }).catch(err =>{
-      console.log(err)
-      alert(err_data)
+  const upImageToServer= async (imagePath) => {
+    if (!imagePath.data) {
+      alert(err_data);
+      return;
+    }
+    setState(state => ({...state, loading: true, modalVisible: false }))
+    try {
+      const mime = imagePath.mime || 'image/jpeg';
+      await centralProfile.update({
+        name: state.name,
+        email: state.email,
+        phone: state.phone,
+        avatar_data_url: `data:${mime};base64,${imagePath.data}`,
+      });
+      await refresh();
+    } catch (error) {
+      alert(err_data);
+    } finally {
       setState(state => ({...state, loading: false }))
-    })
+    }
   }
 
   const refresh = () =>{
     setState(state => ({...state, loading: true }))
-      axios.get(svr.url+'users/'+state.id+'/'+svr.api+'/')
-      .then(result =>{
-          if(result.data.status==200){
-              const datas = {
-                id: result.data.value[0].id,
-                value: result.data.value
-              }
-              if(datas.value.length === 0) {
-                alert(dataNull)
-              } else {
-              //save Async Storage
-              try {
-                 AsyncStorage.setItem('users', JSON.stringify(datas.value))
-              } catch (e) {
-                 alert('Error, ' + err_trima)
-              }
-              getData()
-              console.log('===>> ' +JSON.stringify(datas.value));
-            }
-            setState(state => ({...state, loading: false }))
-          }else if(result.data.status==404){
-            alert(err_404)
-            setState(state => ({...state, loading: false }))
-          }
-      })
-
-      .catch(err =>{
-        console.log(err)
-        alert(err_data)
-        setState(state => ({...state, loading: false }))
-      })
+    return centralProfile.get()
+      .then(() => getData())
+      .catch(() => alert(err_data))
+      .finally(() => setState(state => ({...state, loading: false })))
   }
 
   const getData = () =>{
@@ -361,8 +329,8 @@ const Profile = (props) => {
           onPress: () => console.log("Cancel Pressed"),
           style: "cancel"
         },
-        { text: keluar, onPress: () => {
-          AsyncStorage.clear()
+        { text: keluar, onPress: async () => {
+          await centralAuth.logout();
           NavigatorService.reset('Login')
         }}
       ]
@@ -414,8 +382,8 @@ const Profile = (props) => {
 
   const signOut = async () => {
     try {
-      AsyncStorage.clear()
       await GoogleSignin.signOut();
+      await centralAuth.logout();
       NavigatorService.reset('Login')
     } catch (error) {
       console.error('Logout ',error);
@@ -423,9 +391,8 @@ const Profile = (props) => {
   };
 
   const logoutWithFacebook = () => {
-    AsyncStorage.clear()
     LoginManager.logOut();
-    NavigatorService.reset('Login')
+    centralAuth.logout().finally(() => NavigatorService.reset('Login'))
   };
 
   const logoutwithApple = async() =>{
@@ -449,32 +416,16 @@ const Profile = (props) => {
     }
  }
 
-  const logoutGuest = () =>{
+  const logoutGuest = async () =>{
    setState(state => ({...state, loading: true }))
-   console.log(svr.url+'login/gout/out/'+state.id+'/'+svr.api+'/');
-     axios.get(svr.url+'login/gout/out/'+state.id+'/'+svr.api+'/')
-     .then(result =>{
-         //console.log('GUEST'+ JSON.stringify(result.data));
-         if(result.data.status==200){
-                 //save Async Storage
-                 AsyncStorage.clear()
-                 setTimeout(function () {
-                   NavigatorService.reset('Login')
-                 }, 3000);
-
-           setState(state => ({...state, loading: false }))
-
-         }else{
-           showAlertone(OutError)
-           setState(state => ({...state, loading: false }))
-         }
-     }).catch(err =>{
-       AsyncStorage.clear()
-       setTimeout(function () {
-         NavigatorService.reset('Login')
-       }, 1000);
-       setState(state => ({...state, loading: false }))
-     })
+   try {
+     await centralAuth.logout();
+     NavigatorService.reset('Login');
+   } catch (error) {
+     showAlertone(OutError);
+   } finally {
+     setState(state => ({...state, loading: false }))
+   }
  }
 
  const showAlertone = (data) => {

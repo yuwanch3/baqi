@@ -22,6 +22,7 @@ const { width, height } = Dimensions.get('window')
 import ImagePicker from 'react-native-image-crop-picker'
 import NavigatorService from '@NavigatorService';
 import Toast from 'react-native-toast-message';
+import { centralProfile } from '../../../Configs/centralApi';
 const Setting = () => {
   //setState
   const [userss, setUser] = useState({})
@@ -38,9 +39,11 @@ const Setting = () => {
     valPhone:false,
     modalVisible: false,
     options: {
-      width: 750,
-      height: 750,
+      width: 160,
+      height: 160,
       cropping: true,
+      includeBase64: true,
+      compressImageQuality: 0.6,
     },
     login:''
   })
@@ -118,58 +121,34 @@ const Setting = () => {
 
   }
 
-  const update = () => {
+  const update = async () => {
        let body = {
          name: state.name,
          email: state.email,
          phone: state.phone,
        }
        setState(state => ({...state, loading: true }))
-       axios.post(svr.url+'users/'+state.id+'/'+svr.api+'/',body)
-       .then(result =>{
-           if(result.data.status==200){
-             console.log('This Update =>', result);
-             setState(state => ({...state, loading: false }))
-             ToasSuccess();
-             refresh()
-           }else if(result.data.status==500){
-             console.log("Failed updating data!");
-             setState(state => ({...state, loading: false }))
-             alert('Gagal Update, Terjadi kesalahan pada server!')
-           }
-       }).catch(err =>{
+       try {
+         await centralProfile.update(body);
+         ToasSuccess();
+         await refresh();
+       } catch (err) {
          alert('Gagal Update, coba lagi nanti')
+       } finally {
          setState(state => ({...state, loading: false }))
-       })
+       }
   }
 
   const refresh = async() => {
     setState(state => ({...state, loading: true }))
-    axios.get(svr.url+'users/'+state.id+'/'+svr.api)
-    .then(result =>{
-        if(result.data.status==200){
-          console.log('This refresh =>', result.data.value);
-          let datas = result.data.value;
-          //save Async Storage
-          try {
-             AsyncStorage.setItem('users', JSON.stringify(datas))
-          } catch (e) {
-              alert('Error : Tidak ada data')
-          }
-          //setUser(datas)
-          getData()
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==404){
-          alert("Pengguna tidak ditemukan!");
-          setState(state => ({...state, loading: false }))
-        }else if(result.data.status==500){
-          alert("Terjadi kesalahan pada server!");
-          setState(state => ({...state, loading: false }))
-        }
-    }).catch(err =>{
+    try {
+      await centralProfile.get();
+      getData();
+    } catch (err) {
       alert('Gagal memuat data!')
+    } finally {
       setState(state => ({...state, loading: false }))
-    })
+    }
   }
 
   const getData = () =>{
@@ -292,34 +271,25 @@ const Setting = () => {
   //   }
   // }
 
-  const upImageToServer=(imagePath) => {
-    const imageDta = new FormData();
-    imageDta.append("picture", {
-      uri: imagePath.path,
-      name: 'image.jpg',
-      type: 'image/jpg'
-    })
-    //console.log('THIS => '+ JSON.stringify(imageDta));
-    fetch(svr.url+'users/'+state.id+'/'+svr.api+'/',
-      {
-        headers:{
-          'Accept':'application/json',
-          'Content-Type': 'multipart/form-data'
-        },
-        method: 'POST',
-        body: imageDta
-      }
-    ).then(response => response.json())
-     .then(response => {
-        console.log(response)
-        if(response.status==200){
-          refresh()
-        }
-    }).catch(err =>{
-      console.log(err)
+  const upImageToServer=async (imagePath) => {
+    if (!imagePath || !imagePath.data) {
+      alert('Gagal membaca foto!')
+      return
+    }
+    setState(state => ({...state, loading: true, modalVisible: false }))
+    try {
+      await centralProfile.update({
+        name: state.name,
+        email: state.email,
+        phone: state.phone,
+        avatar_data_url: `data:${imagePath.mime || 'image/jpeg'};base64,${imagePath.data}`,
+      });
+      await refresh();
+    } catch (err) {
       alert('Gagal menerima data dari server!')
+    } finally {
       setState(state => ({...state, loading: false }))
-    })
+    }
   }
 
   const renderModal = () => {
